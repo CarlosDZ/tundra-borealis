@@ -7,6 +7,7 @@
 #include <wlr/types/wlr_scene.h>
 
 #include "header.h"
+#include "lock.h"
 #include "outputs.h"
 #include "server.h"
 #include "xdg.h"
@@ -186,8 +187,10 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 		wlr_scene_node_destroy(&o->background->node);
 	header_destroy(o->header, s->stopping);
 	free(o);
-	if (!s->stopping)
+	if (!s->stopping) {
 		outputs_apply(s);
+		lock_cover(s);
+	}
 }
 
 static void new_output(struct wl_listener *listener, void *data) {
@@ -223,7 +226,7 @@ static void new_output(struct wl_listener *listener, void *data) {
 		free(o);
 		return;
 	}
-	o->header = header_create(s);
+	o->header = s->entry ? NULL : header_create(s);
 	o->server = s;
 	o->wlr_output = wlr_output;
 	o->frame.notify = output_frame;
@@ -234,6 +237,7 @@ static void new_output(struct wl_listener *listener, void *data) {
 	wl_signal_add(&wlr_output->events.destroy, &o->destroy);
 	wl_list_insert(s->outputs.prev, &o->link);
 	outputs_apply(s);
+	lock_cover(s);
 }
 
 void outputs_init(struct server *s) {

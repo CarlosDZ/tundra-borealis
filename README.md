@@ -14,6 +14,7 @@ Compositor of Tundra OS, on wlroots. Its design is in ADR-036 of
 
 ```
 tundra-borealis
+tundra-borealis --entry program [argument...]
 tundra-borealis screens [mirror | extended]
 tundra-borealis --version
 ```
@@ -23,6 +24,10 @@ Ctrl + Alt + F1 to F12 switch to another console.
 
 The keyboard layout comes from `XKB_DEFAULT_LAYOUT` and the like; Caps Lock is
 Esc. Super + T starts `frost`, or the command in `TUNDRA_BOREALIS_TERMINAL`.
+
+With `--entry`, borealis shows only that program, as the login of
+tundra-icegate does: no header, no fixed programs and no shortcuts but the
+consoles, and it ends with 0 when the program does.
 
 ## Canvases and shortcuts
 
@@ -46,6 +51,7 @@ layout:
 | Super + O | Focus to the other screen |
 | Super + R | Horizontal or vertical for the focused window, while it lives |
 | Super + M | Locks or frees the pointer |
+| Super + Esc | Locks the session |
 
 The focus follows the pointer. Three fingers swipe from canvas to canvas: up is
 the next depth. Neither axis wraps around.
@@ -85,8 +91,13 @@ centred, and its first animation plays only while it is seen. The drawings
 that come with borealis are for development: a frame with a letter that
 blinks, `E`, `F` or a red `!`.
 
-Still to come: volume and lid in the header, the lid, locking, notices and
-captures.
+Super + Esc starts `/usr/libexec/tundra-icegate/screen lock`, the only program
+besides a fixed one with the `lock` privilege that sees `ext-session-lock-v1`.
+While locked, the theme's background covers every screen, the lock has the
+keyboard and no shortcut works but the consoles. If the lock dies without
+unlocking, the session stays covered and borealis starts it again.
+
+Still to come: volume and lid in the header, the lid, notices and captures.
 
 ## Configuration
 

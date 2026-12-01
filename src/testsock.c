@@ -16,6 +16,8 @@
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_scene.h>
+#include <wlr/types/wlr_seat.h>
+#include <wlr/types/wlr_session_lock_v1.h>
 
 #include "fill.h"
 #include "header.h"
@@ -303,6 +305,17 @@ static void swipe(unsigned int fingers, double dx, double dy) {
 	wl_signal_emit_mutable(&pointer.events.swipe_end, &e);
 }
 
+static void show_lock(struct server *s, FILE *f) {
+	struct wlr_surface *focused = s->seat->keyboard_state.focused_surface;
+	struct wlr_session_lock_surface_v1 *ls;
+	int on_lock = 0;
+	if (s->lock)
+		wl_list_for_each(ls, &s->lock->surfaces, link) on_lock |=
+		    ls->surface == focused;
+	fprintf(f, "lock locked=%d client=%d keyboard=%d\n", s->locked,
+	        s->lock != NULL, on_lock);
+}
+
 static int run(struct server *s, const char *line, FILE *f) {
 	char how[16];
 	int code;
@@ -332,6 +345,10 @@ static int run(struct server *s, const char *line, FILE *f) {
 	}
 	if (strcmp(line, "focus") == 0) {
 		show_focus(s, f);
+		return 0;
+	}
+	if (strcmp(line, "lock") == 0) {
+		show_lock(s, f);
 		return 0;
 	}
 	if (strcmp(line, "header") == 0) {

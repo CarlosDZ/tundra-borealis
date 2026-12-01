@@ -17,6 +17,7 @@
 #include <xkbcommon/xkbcommon.h>
 
 #include "input.h"
+#include "lock.h"
 #include "outputs.h"
 #include "spawn.h"
 #include "xdg.h"
@@ -87,6 +88,10 @@ static void pointer_update(struct server *s, uint32_t time, int follow) {
 }
 
 void input_focus(struct server *s, int warp) {
+	if (s->locked) {
+		lock_focus(s);
+		return;
+	}
 	unsigned int id = desk_focused(&s->desk);
 	struct window *w = id ? xdg_window(s, id) : NULL;
 	if (w && !w->toplevel->base->surface->mapped)
@@ -192,6 +197,9 @@ static void act(struct server *s, const struct keys_result *r) {
 	case KEYS_POINTER_LOCK:
 		s->pointer_locked = !s->pointer_locked;
 		return;
+	case KEYS_LOCK:
+		lock_start(s);
+		return;
 	default:
 		return;
 	}
@@ -235,7 +243,8 @@ static void keyboard_key(struct wl_listener *listener, void *data) {
 	if (pressed && switch_vt(s, k->wlr, e->keycode))
 		return;
 	struct keys_result r;
-	if (keys_feed(&s->keys, e->keycode, pressed, keys_mods(k->wlr), &r)) {
+	if (!s->entry && !s->locked &&
+	    keys_feed(&s->keys, e->keycode, pressed, keys_mods(k->wlr), &r)) {
 		if (r.action != KEYS_NONE)
 			act(s, &r);
 		return;

@@ -67,7 +67,9 @@ int main(int argc, char *argv[]) {
 	case CLI_SCREENS:
 		return screens(argc == 3 ? argv[2] : NULL);
 	case CLI_RUN:
-		return server_run() == 0 ? EXIT_OK : EXIT_FAIL;
+		return server_run(NULL) == 0 ? EXIT_OK : EXIT_FAIL;
+	case CLI_ENTRY:
+		return server_run(argv + 2) == 0 ? EXIT_OK : EXIT_FAIL;
 	case CLI_USAGE:
 		break;
 	}

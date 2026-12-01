@@ -78,9 +78,22 @@ struct server {
 	struct wl_event_source *theme_source, *minute_source;
 	int minute_fd;
 	char clock[HEAD_TEXT];
+
+	int entry;
+	struct wl_client *entry_client;
+	struct wl_listener entry_gone;
+	struct wlr_session_lock_manager_v1 *lock_mgr;
+	struct wlr_session_lock_v1 *lock;
+	struct wl_listener new_lock, lock_unlock, lock_destroy, lock_new_surface;
+	struct wlr_scene_tree *lock_tree;
+	struct wlr_scene_rect *lock_cover;
+	int locked;
+	struct wl_client *locker;
+	struct wl_listener locker_gone;
+	struct wl_event_source *relock;
 };
 
-int server_run(void);
+int server_run(char **entry);
 
 void server_arrange(struct server *s, int index);
 void server_arrange_all(struct server *s);

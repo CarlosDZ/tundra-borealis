@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
 #include <wayland-server-core.h>
@@ -25,8 +26,10 @@
 #include "fill.h"
 #include "header.h"
 #include "input.h"
+#include "lock.h"
 #include "outputs.h"
 #include "server.h"
+#include "spawn.h"
 #include "testsock.h"
 #include "xdg.h"
 
@@ -170,13 +173,60 @@ static void load_config(struct server *s) {
 	s->mirror = s->screens.mirror;
 }
 
+static void entry_gone(struct wl_listener *l, void *data) {
+	struct server *s = wl_container_of(l, s, entry_gone);
+	(void)data;
+	wl_list_remove(&s->entry_gone.link);
+	wl_list_init(&s->entry_gone.link);
+	s->entry_client = NULL;
+	wl_display_terminate(s->display);
+}
+
+static int entry_start(struct server *s, char **argv) {
+	char cmd[4096];
+	size_t n = 0;
+	for (int i = 0; argv[i]; i++) {
+		if (n + 4 >= sizeof(cmd))
+			return -1;
+		if (i)
+			cmd[n++] = ' ';
+		cmd[n++] = '\'';
+		for (const char *p = argv[i]; *p; p++) {
+			if (n + 6 >= sizeof(cmd))
+				return -1;
+			if (*p == '\'') {
+				memcpy(cmd + n, "'\\''", 4);
+				n += 4;
+			} else {
+				cmd[n++] = *p;
+			}
+		}
+		cmd[n++] = '\'';
+	}
+	cmd[n] = '\0';
+	int sv[2];
+	if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv) < 0)
+		return -1;
+	s->entry_client = wl_client_create(s->display, sv[0]);
+	if (!s->entry_client) {
+		close(sv[0]);
+		close(sv[1]);
+		return -1;
+	}
+	s->entry_gone.notify = entry_gone;
+	wl_client_add_destroy_listener(s->entry_client, &s->entry_gone);
+	int r = spawn(cmd, sv[1]);
+	close(sv[1]);
+	return r;
+}
+
 static int on_signal(int sig, void *data) {
 	(void)sig;
 	wl_display_terminate(data);
 	return 0;
 }
 
-int server_run(void) {
+int server_run(char **entry) {
 	static struct server s;
 	struct wl_event_source *sigterm = NULL, *sigint = NULL;
 	int rc = -1;
@@ -192,9 +242,12 @@ int server_run(void) {
 	wl_list_init(&s.headers);
 	s.minute_fd = -1;
 	s.status.uevent_fd = -1;
+	wl_list_init(&s.entry_gone.link);
+	s.entry = entry != NULL;
 	desk_init(&s.desk, 0, 0);
 	load_config(&s);
-	clients_load(&s);
+	if (!s.entry)
+		clients_load(&s);
 
 	s.display = wl_display_create();
 	if (!s.display) {
@@ -265,6 +318,8 @@ int server_run(void) {
 		fprintf(stderr, "cannot create the cursor\n");
 		goto out;
 	}
+	if (lock_init(&s) < 0)
+		goto out;
 	clients_filter_globals(&s);
 	if (!wlr_screencopy_manager_v1_create(s.display)) {
 		fprintf(stderr, "cannot create the privileged globals\n");
@@ -284,7 +339,12 @@ int server_run(void) {
 	setenv("WAYLAND_DISPLAY", socket, 1);
 	if (control_init(&s, socket) < 0)
 		goto out;
-	clients_start(&s);
+	if (s.entry && entry_start(&s, entry) < 0) {
+		fprintf(stderr, "cannot start %s\n", entry[0]);
+		goto out;
+	}
+	if (!s.entry)
+		clients_start(&s);
 
 	sigterm = wl_event_loop_add_signal(loop, SIGTERM, on_signal, s.display);
 	sigint = wl_event_loop_add_signal(loop, SIGINT, on_signal, s.display);
@@ -301,6 +361,8 @@ int server_run(void) {
 
 out:
 	s.stopping = 1;
+	lock_finish(&s);
+	wl_list_remove(&s.entry_gone.link);
 	control_finish();
 	clients_finish(&s);
 	testsock_finish();

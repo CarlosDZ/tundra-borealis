@@ -111,6 +111,23 @@ $(TEST_BUILD)/tools/client: tests/tools/client.c \
 		$(TEST_PROTO)/xdg-shell-protocol.c \
 		$(TEST_PROTO)/primary-selection-unstable-v1-protocol.c $(TOOL_LIBS)
 
+LOCK_XML = $(shell $(PKG_CONFIG) --variable=pkgdatadir wayland-protocols)/staging/ext-session-lock/ext-session-lock-v1.xml
+
+$(TEST_PROTO)/ext-session-lock-v1-client-protocol.h:
+	@mkdir -p $(dir $@)
+	$(WAYLAND_SCANNER) client-header $(LOCK_XML) $@
+
+$(TEST_PROTO)/ext-session-lock-v1-protocol.c:
+	@mkdir -p $(dir $@)
+	$(WAYLAND_SCANNER) private-code $(LOCK_XML) $@
+
+$(TEST_BUILD)/tools/locker: tests/tools/locker.c \
+		$(TEST_PROTO)/ext-session-lock-v1-client-protocol.h \
+		$(TEST_PROTO)/ext-session-lock-v1-protocol.c
+	@mkdir -p $(dir $@)
+	$(CC) $(TUNDRA_STD) $(CFLAGS) -D_GNU_SOURCE -I$(TEST_PROTO) $(TOOL_CFLAGS) \
+		-o $@ $< $(TEST_PROTO)/ext-session-lock-v1-protocol.c $(TOOL_LIBS)
+
 $(TEST_BUILD)/tools/%: tests/tools/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(TUNDRA_STD) $(CFLAGS) -D_GNU_SOURCE -o $@ $<
