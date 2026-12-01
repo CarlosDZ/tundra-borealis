@@ -24,6 +24,7 @@
 #include "input.h"
 #include "lid.h"
 #include "outputs.h"
+#include "pixbuf.h"
 #include "sleep.h"
 #include "testsock.h"
 #include "xdg.h"
@@ -307,6 +308,26 @@ static void swipe(unsigned int fingers, double dx, double dy) {
 	wl_signal_emit_mutable(&pointer.events.swipe_end, &e);
 }
 
+static void show_corner(struct server *s, FILE *f, unsigned int id) {
+	struct window *w = xdg_window(s, id);
+	int shown = 0;
+	if (!w) {
+		fprintf(f, "corner none\n");
+		return;
+	}
+	for (int k = 0; k < 4; k++)
+		shown += w->corner[k]->node.enabled;
+	struct wlr_scene_node *br = &w->corner[3]->node;
+	uint32_t outside = 0, line = 0;
+	if (w->corner[0]->buffer) {
+		struct pixbuf *b = wl_container_of(w->corner[0]->buffer, b, base);
+		outside = b->px[0];
+		line = b->px[2 * XDG_RADIUS + 3];
+	}
+	fprintf(f, "corner %u shown=%d br=%d,%d outside=%08x line=%08x\n", id,
+	        shown, br->x, br->y, outside, line);
+}
+
 static void show_lock(struct server *s, FILE *f) {
 	struct wlr_surface *focused = s->seat->keyboard_state.focused_surface;
 	struct wlr_session_lock_surface_v1 *ls;
@@ -321,6 +342,7 @@ static void show_lock(struct server *s, FILE *f) {
 static int run(struct server *s, const char *line, FILE *f) {
 	char how[16];
 	int code;
+	unsigned int id;
 	double x, y;
 	unsigned int fingers;
 	if (strcmp(line, "windows") == 0) {
@@ -359,6 +381,10 @@ static int run(struct server *s, const char *line, FILE *f) {
 	}
 	if (strcmp(line, "sleep going") == 0 || strcmp(line, "sleep done") == 0) {
 		sleep_prepare(s, line[6] == 'g');
+		return 0;
+	}
+	if (sscanf(line, "corner %u", &id) == 1) {
+		show_corner(s, f, id);
 		return 0;
 	}
 	if (strcmp(line, "power") == 0) {

@@ -16,6 +16,8 @@ struct fills;
 struct tdraw_theme;
 struct window;
 
+struct pixbuf;
+
 struct server {
 	struct wl_display *display;
 	struct wlr_backend *backend;
@@ -73,6 +75,10 @@ struct server {
 
 	struct tdraw_theme *theme;
 	struct colors colors;
+	struct {
+		uint32_t outside, line;
+		struct pixbuf *buf[4];
+	} round[2];
 	struct status status;
 	struct fills *fills;
 	struct wl_event_source *theme_source, *minute_source;

@@ -364,6 +364,7 @@ out:
 	s.stopping = 1;
 	lock_finish(&s);
 	sleep_finish(&s);
+	xdg_finish(&s);
 	wl_list_remove(&s.entry_gone.link);
 	control_finish();
 	clients_finish(&s);

@@ -57,6 +57,10 @@ layout:
 The focus follows the pointer. Three fingers swipe from canvas to canvas: up is
 the next depth. Neither axis wraps around.
 
+Each window has a border of 2 pixels, in the focus color while it has the
+focus, with its corners and its content rounded to 8 pixels, and 8 pixels
+between windows. Dialogs and fullscreen windows stay square.
+
 Each screen has a header on top: the place on the left (`H2 P3`, second
 across and third deep), the date and time in the middle (`2026-11-23  14:05`),
 repainted as each minute starts. It writes in the `ui.bold` fonts of
