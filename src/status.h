@@ -9,8 +9,8 @@ struct wl_event_source;
 
 struct status {
 	struct power power;
-	struct art battery, brightness;
-	const char *battery_state, *brightness_state;
+	struct art battery, brightness, lid;
+	const char *battery_state, *brightness_state, *lid_state;
 	unsigned int drawn;
 	int uevent_fd;
 	struct wl_event_source *uevent_source, *frame_timer;

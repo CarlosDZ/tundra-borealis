@@ -11,6 +11,7 @@
 #include <wlr/types/wlr_primary_selection.h>
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
+#include <wlr/types/wlr_switch.h>
 #include <wlr/types/wlr_virtual_keyboard_v1.h>
 #include <wlr/types/wlr_virtual_pointer_v1.h>
 #include <wlr/types/wlr_xcursor_manager.h>
@@ -19,6 +20,7 @@
 #include "input.h"
 #include "lock.h"
 #include "outputs.h"
+#include "sleep.h"
 #include "spawn.h"
 #include "xdg.h"
 
@@ -200,6 +202,9 @@ static void act(struct server *s, const struct keys_result *r) {
 	case KEYS_LOCK:
 		lock_start(s);
 		return;
+	case KEYS_LID_MODE:
+		sleep_toggle(s);
+		return;
 	default:
 		return;
 	}
@@ -316,8 +321,43 @@ static void add_keyboard(struct server *s, struct wlr_keyboard *wlr) {
 	wlr_seat_set_keyboard(s->seat, wlr);
 }
 
+struct lid_switch {
+	struct server *server;
+	struct wl_listener toggle, destroy;
+};
+
+static void switch_toggle(struct wl_listener *l, void *data) {
+	struct lid_switch *w = wl_container_of(l, w, toggle);
+	struct wlr_switch_toggle_event *e = data;
+	if (e->switch_type == WLR_SWITCH_TYPE_LID)
+		sleep_lid(w->server, e->switch_state == WLR_SWITCH_STATE_ON);
+}
+
+static void switch_destroy(struct wl_listener *l, void *data) {
+	struct lid_switch *w = wl_container_of(l, w, destroy);
+	(void)data;
+	wl_list_remove(&w->toggle.link);
+	wl_list_remove(&w->destroy.link);
+	free(w);
+}
+
+static void add_switch(struct server *s, struct wlr_input_device *dev) {
+	struct lid_switch *w = calloc(1, sizeof(*w));
+	if (!w)
+		return;
+	struct wlr_switch *sw = wlr_switch_from_input_device(dev);
+	w->server = s;
+	w->toggle.notify = switch_toggle;
+	wl_signal_add(&sw->events.toggle, &w->toggle);
+	w->destroy.notify = switch_destroy;
+	wl_signal_add(&dev->events.destroy, &w->destroy);
+}
+
 void input_add_device(struct server *s, struct wlr_input_device *dev) {
 	switch (dev->type) {
+	case WLR_INPUT_DEVICE_SWITCH:
+		add_switch(s, dev);
+		break;
 	case WLR_INPUT_DEVICE_KEYBOARD:
 		add_keyboard(s, wlr_keyboard_from_input_device(dev));
 		break;

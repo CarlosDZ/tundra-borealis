@@ -91,6 +91,10 @@ struct server {
 	struct wl_client *locker;
 	struct wl_listener locker_gone;
 	struct wl_event_source *relock;
+	int lock_shown;
+	int lid_mode;
+	int sleep_after_lock, release_after_lock;
+	unsigned int suspends, releases;
 };
 
 int server_run(char **entry);

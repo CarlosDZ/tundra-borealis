@@ -39,5 +39,8 @@ int main(void) {
 		CHECK(nx[1] == 1872 && ix[1] == 1842 && nx[0] == 1770 && ix[0] == 1740,
 		      "the indicators from the right margin, the first leftmost");
 	}
+	CHECK(head_between(1100, 1740, 24) == 1408 &&
+	          head_between(1100, 1110, 24) == -1,
+	      "the lid halfway between the clock and the indicators, or nowhere");
 	return test_summary();
 }

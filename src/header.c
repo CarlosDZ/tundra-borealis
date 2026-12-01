@@ -29,7 +29,7 @@ struct header {
 	unsigned int drawn;
 };
 
-static void paint_status(struct header *h, struct tdraw_canvas *c) {
+static int paint_status(struct header *h, struct tdraw_canvas *c) {
 	struct server *s = h->server;
 	const struct status *st = &s->status;
 	struct tdraw_art *art[2];
@@ -61,6 +61,20 @@ static void paint_status(struct header *h, struct tdraw_canvas *c) {
 			tdraw_text(c, h->font, nx[i], head_pad(h->line), num[i],
 			           strlen(num[i]), s->colors.text);
 	}
+	return n ? ix[0] : h->w - h->line / 2;
+}
+
+static void paint_lid(struct header *h, struct tdraw_canvas *c, int left,
+                      int right) {
+	struct tdraw_art *a = h->server->status.lid.art;
+	int aw = 0, ah = 0, scale, x;
+	if (!a)
+		return;
+	tdraw_art_size(a, &aw, &ah);
+	scale = head_icon_scale(h->line, ah);
+	x = head_between(left, right, aw * scale);
+	if (x >= 0)
+		tdraw_art(c, a, x, (h->height - ah * scale) / 2, scale, 0);
 }
 
 static void paint(struct header *h, const char *place) {
@@ -69,6 +83,7 @@ static void paint(struct header *h, const char *place) {
 	struct pixbuf *b = pixbuf_spare(h->buf, &h->on, h->w, h->height);
 	if (!b)
 		return;
+	int clock_end = h->w / 2;
 	tdraw_fill(b->canvas, 0, 0, h->w, h->height, c->surface);
 	if (h->font) {
 		size_t pl = strlen(place), cl = strlen(s->clock);
@@ -78,8 +93,9 @@ static void paint(struct header *h, const char *place) {
 		head_layout(h->w, h->line, pw > 0 ? pw : 0, cw > 0 ? cw : 0, &l);
 		tdraw_text(b->canvas, h->font, l.place_x, l.y, place, pl, c->accent);
 		tdraw_text(b->canvas, h->font, l.clock_x, l.y, s->clock, cl, c->text);
+		clock_end = l.clock_x + (cw > 0 ? cw : 0);
 	}
-	paint_status(h, b->canvas);
+	paint_lid(h, b->canvas, clock_end, paint_status(h, b->canvas));
 	wlr_scene_buffer_set_buffer(h->node, &b->base);
 	snprintf(h->place, sizeof(h->place), "%s", place);
 	snprintf(h->clock, sizeof(h->clock), "%s", s->clock);

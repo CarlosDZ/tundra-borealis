@@ -22,7 +22,9 @@
 #include "fill.h"
 #include "header.h"
 #include "input.h"
+#include "lid.h"
 #include "outputs.h"
+#include "sleep.h"
 #include "testsock.h"
 #include "xdg.h"
 
@@ -349,6 +351,20 @@ static int run(struct server *s, const char *line, FILE *f) {
 	}
 	if (strcmp(line, "lock") == 0) {
 		show_lock(s, f);
+		return 0;
+	}
+	if (strcmp(line, "lid close") == 0 || strcmp(line, "lid open") == 0) {
+		sleep_lid(s, line[4] == 'c');
+		return 0;
+	}
+	if (strcmp(line, "sleep going") == 0 || strcmp(line, "sleep done") == 0) {
+		sleep_prepare(s, line[6] == 'g');
+		return 0;
+	}
+	if (strcmp(line, "power") == 0) {
+		fprintf(f, "power mode=%s suspends=%u releases=%u\n",
+		        lid_state((enum lid_mode)s->lid_mode), s->suspends,
+		        s->releases);
 		return 0;
 	}
 	if (strcmp(line, "header") == 0) {

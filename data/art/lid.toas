@@ -1,0 +1,66 @@
+# The lid of the header: an open laptop; to suspend, its screen dark with a
+# moon; to keep going, its screen lit.
+
+size = 12 12
+
+palette {
+	. = clear
+	t = text ccd2d6
+	d = border 3e494f
+}
+
+base {
+	row = ............
+	row = .tttttttttt.
+	row = .t........t.
+	row = .t........t.
+	row = .t........t.
+	row = .t........t.
+	row = .t........t.
+	row = .tttttttttt.
+	row = ............
+	row = tttttttttttt
+	row = .tttttttttt.
+	row = ............
+}
+
+anim {
+	name = suspend
+}
+
+frame {
+	ms = 1000
+	row = ............
+	row = .tttttttttt.
+	row = .tdddddtddt.
+	row = .tddddtdddt.
+	row = .tddddtdddt.
+	row = .tdddddtddt.
+	row = .tdddddddtt.
+	row = .tttttttttt.
+	row = ............
+	row = tttttttttttt
+	row = .tttttttttt.
+	row = ............
+}
+
+anim {
+	name = screen
+}
+
+frame {
+	ms = 1000
+	row = ............
+	row = .tttttttttt.
+	row = .tttttttttt.
+	row = .tttttttttt.
+	row = .tttttttttt.
+	row = .tttttttttt.
+	row = .tttttttttt.
+	row = .tttttttttt.
+	row = ............
+	row = tttttttttttt
+	row = .tttttttttt.
+	row = ............
+}
+

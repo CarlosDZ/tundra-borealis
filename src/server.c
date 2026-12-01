@@ -29,6 +29,7 @@
 #include "lock.h"
 #include "outputs.h"
 #include "server.h"
+#include "sleep.h"
 #include "spawn.h"
 #include "testsock.h"
 #include "xdg.h"
@@ -318,7 +319,7 @@ int server_run(char **entry) {
 		fprintf(stderr, "cannot create the cursor\n");
 		goto out;
 	}
-	if (lock_init(&s) < 0)
+	if (lock_init(&s) < 0 || sleep_init(&s) < 0)
 		goto out;
 	clients_filter_globals(&s);
 	if (!wlr_screencopy_manager_v1_create(s.display)) {
@@ -362,6 +363,7 @@ int server_run(char **entry) {
 out:
 	s.stopping = 1;
 	lock_finish(&s);
+	sleep_finish(&s);
 	wl_list_remove(&s.entry_gone.link);
 	control_finish();
 	clients_finish(&s);

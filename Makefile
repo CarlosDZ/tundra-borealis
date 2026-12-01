@@ -2,7 +2,7 @@ CC = gcc
 PKG_CONFIG ?= pkg-config
 VERSION = $(shell grep '^version=' metapkg | cut -d= -f2)
 
-TUNDRA_PKGS = wlroots-0.20 wayland-server xkbcommon libinput pixman-1
+TUNDRA_PKGS = wlroots-0.20 wayland-server xkbcommon libinput pixman-1 libsystemd
 
 TUNDRA_BOREALIS_DIR ?= /etc/tundra/borealis
 

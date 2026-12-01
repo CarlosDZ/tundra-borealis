@@ -28,17 +28,42 @@ static int is_panel(struct wlr_output *o) {
 
 static struct output *find_main(struct server *s) {
 	struct output *o;
-	wl_list_for_each(o, &s->outputs,
-	                 link) if (is_panel(o->wlr_output)) return o;
-	if (wl_list_empty(&s->outputs))
-		return NULL;
-	return wl_container_of(s->outputs.next, o, link);
+	wl_list_for_each(o, &s->outputs, link) {
+		if (is_panel(o->wlr_output) && o->wlr_output->enabled)
+			return o;
+	}
+	wl_list_for_each(o, &s->outputs, link) {
+		if (o->wlr_output->enabled)
+			return o;
+	}
+	return NULL;
 }
 
 static struct output *find_second(struct server *s) {
 	struct output *m = find_main(s), *o;
-	wl_list_for_each(o, &s->outputs, link) if (o != m) return o;
+	wl_list_for_each(o, &s->outputs, link) {
+		if (o != m && o->wlr_output->enabled)
+			return o;
+	}
 	return NULL;
+}
+
+struct wlr_output *outputs_panel(struct server *s) {
+	struct output *o;
+	wl_list_for_each(o, &s->outputs, link) {
+		if (is_panel(o->wlr_output))
+			return o->wlr_output;
+	}
+	return NULL;
+}
+
+int outputs_external(struct server *s) {
+	struct output *o;
+	wl_list_for_each(o, &s->outputs, link) {
+		if (!is_panel(o->wlr_output) && o->wlr_output->enabled)
+			return 1;
+	}
+	return 0;
 }
 
 struct wlr_output *outputs_main(struct server *s) {

@@ -10,6 +10,8 @@ void outputs_init(struct server *s);
 void outputs_finish(struct server *s);
 
 struct wlr_output *outputs_main(struct server *s);
+struct wlr_output *outputs_panel(struct server *s);
+int outputs_external(struct server *s);
 struct wlr_output *outputs_second(struct server *s);
 
 void outputs_apply(struct server *s);

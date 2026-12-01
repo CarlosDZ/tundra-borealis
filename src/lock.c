@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #include <wlr/types/wlr_output_layout.h>
@@ -11,9 +12,11 @@
 #include "input.h"
 #include "lock.h"
 #include "server.h"
+#include "sleep.h"
 #include "spawn.h"
 
-#define LOCK_COMMAND "/usr/libexec/tundra-icegate/screen lock"
+#define LOCK_PROGRAM "/usr/libexec/tundra-icegate/screen"
+#define LOCK_COMMAND LOCK_PROGRAM " lock"
 #define RELOCK_MS 500
 
 static const char *command(void) {
@@ -69,10 +72,25 @@ static void locker_gone(struct wl_listener *l, void *data) {
 		wl_event_source_timer_update(s->relock, RELOCK_MS);
 }
 
+int lock_available(void) {
+	char program[256];
+	const char *c = command();
+	size_t n = strcspn(c, " ");
+	if (n >= sizeof(program))
+		return 0;
+	memcpy(program, c, n);
+	program[n] = '\0';
+	return access(program, X_OK) == 0;
+}
+
 void lock_start(struct server *s) {
 	int sv[2];
 	if (s->locker || s->entry)
 		return;
+	if (!s->locked && !lock_available()) {
+		fprintf(stderr, "no lock screen: the session is not locked\n");
+		return;
+	}
 	if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv) < 0) {
 		perror("socketpair error");
 		return;
@@ -110,6 +128,8 @@ static void new_surface(struct wl_listener *l, void *data) {
 	if (t)
 		wlr_scene_node_set_position(&t->node, box.x, box.y);
 	focus_surface(s, ls->surface);
+	if (!s->lock_shown)
+		sleep_locked(s);
 }
 
 static void drop_lock(struct server *s) {
@@ -120,6 +140,7 @@ static void drop_lock(struct server *s) {
 	wl_list_init(&s->lock_destroy.link);
 	wl_list_init(&s->lock_new_surface.link);
 	s->lock = NULL;
+	s->lock_shown = 0;
 }
 
 static void unlock(struct wl_listener *l, void *data) {

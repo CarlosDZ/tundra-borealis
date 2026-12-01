@@ -52,6 +52,7 @@ layout:
 | Super + R | Horizontal or vertical for the focused window, while it lives |
 | Super + M | Locks or frees the pointer |
 | Super + Esc | Locks the session |
+| Super + S | What closing the lid does: suspend, or go on |
 
 The focus follows the pointer. Three fingers swipe from canvas to canvas: up is
 the next depth. Neither axis wraps around.
@@ -75,6 +76,7 @@ icon is a drawing of the toa format with an animation for each state:
 |---------|--------|
 | `battery` | `empty` up to 15 %, `low` to 35, `half` to 60, `high` to 85, `full`; `charging` |
 | `brightness` | `low` up to 25 %, `half` to 50, `high` to 75, `full` |
+| `lid` | `suspend` or `screen`, halfway between the clock and the battery |
 
 They are installed in `/usr/share/tundra/borealis/art`, built from
 `data/art/*.toas` by the `toa` command of tundra-libtoa; one of the same name
@@ -95,9 +97,18 @@ Super + Esc starts `/usr/libexec/tundra-icegate/screen lock`, the only program
 besides a fixed one with the `lock` privilege that sees `ext-session-lock-v1`.
 While locked, the theme's background covers every screen, the lock has the
 keyboard and no shortcut works but the consoles. If the lock dies without
-unlocking, the session stays covered and borealis starts it again.
+unlocking, the session stays covered and borealis starts it again. Without
+tundra-icegate installed, nothing locks and the lid suspends at once.
 
-Still to come: volume and lid in the header, the lid, notices and captures.
+borealis takes the lid from logind with an inhibitor, `logind.conf` is left
+as it is. Each session starts in suspend: closing the lid locks, and once the
+lock is shown asks logind to suspend. With Super + S, closing it only turns off
+the inner screen, and locks too when no other screen is on; opening it turns
+the inner screen on. A sleep asked from elsewhere waits, with a delay
+inhibitor, until the lock is shown. Without the system bus, the lid is left to
+logind.
+
+Still to come: volume in the header, notices and captures.
 
 ## Configuration
 

@@ -9,6 +9,7 @@
 #include <wayland-server-core.h>
 
 #include "header.h"
+#include "lid.h"
 #include "server.h"
 #include "status.h"
 
@@ -28,10 +29,11 @@ static int same(const char *a, const char *b) {
 }
 
 static int advance(struct status *st) {
-	struct tdraw_art *arts[2] = {st->battery.art, st->brightness.art};
+	struct tdraw_art *arts[3] = {st->battery.art, st->brightness.art,
+	                             st->lid.art};
 	uint64_t now = now_ms();
 	int next = -1;
-	for (int i = 0; i < 2; i++) {
+	for (int i = 0; i < 3; i++) {
 		struct tdraw_rect r;
 		int ms;
 		if (!arts[i])
@@ -75,8 +77,12 @@ void status_update(struct server *s) {
 		play(&st->battery, "battery", b, now);
 	if (!same(l, st->brightness_state))
 		play(&st->brightness, "brightness", l, now);
+	const char *d = lid_state((enum lid_mode)s->lid_mode);
+	if (!same(d, st->lid_state))
+		play(&st->lid, "lid", d, now);
 	st->battery_state = b;
 	st->brightness_state = l;
+	st->lid_state = d;
 	schedule(st, advance(st));
 	header_refresh(s);
 }
@@ -87,6 +93,8 @@ void status_theme(struct server *s) {
 		st->drawn++;
 	if (st->brightness.art &&
 	    tdraw_art_theme(st->brightness.art, s->theme) == 1)
+		st->drawn++;
+	if (st->lid.art && tdraw_art_theme(st->lid.art, s->theme) == 1)
 		st->drawn++;
 }
 
@@ -123,6 +131,7 @@ int status_init(struct server *s) {
 	st->uevent_fd = -1;
 	art_load(&st->battery, "battery", s->theme);
 	art_load(&st->brightness, "brightness", s->theme);
+	art_load(&st->lid, "lid", s->theme);
 	st->frame_timer = wl_event_loop_add_timer(loop, on_frame, s);
 	if (!st->frame_timer) {
 		fprintf(stderr, "cannot time the icons\n");
@@ -149,6 +158,7 @@ void status_finish(struct server *s) {
 		close(st->uevent_fd);
 	art_unload(&st->battery);
 	art_unload(&st->brightness);
+	art_unload(&st->lid);
 	st->uevent_source = st->frame_timer = NULL;
 	st->uevent_fd = -1;
 }

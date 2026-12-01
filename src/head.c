@@ -42,6 +42,10 @@ int head_icon_scale(int line, int side) {
 	return s < 1 ? 1 : s;
 }
 
+int head_between(int left, int right, int w) {
+	return right - left < w ? -1 : left + (right - left - w) / 2;
+}
+
 void head_indicators(int w, int line, int n, const int *icon_w,
                      const int *num_w, int *icon_x, int *num_x) {
 	int x = w - line / 2;
