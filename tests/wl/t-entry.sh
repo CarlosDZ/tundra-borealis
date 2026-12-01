@@ -27,6 +27,25 @@ done
 refute "it ends when its program ends" kill -0 "$PID"
 wait "$PID"
 check "with 0" test "$?" = 0
+
+rm -f "$WORK/borealis-test"
+"$BOREALIS" --entry "$ROOT/build/test/tools/locker" 1200 \
+	>"$WORK/locker.out" 2>"$WORK/borealis.log" &
+PID=$!
+i=0
+while [ ! -S "$WORK/borealis-test" ] && [ $i -lt 50 ]; do
+	i=$((i + 1))
+	sleep 0.1
+done
+sleep 0.5
+check "its program may lock, as the login does, with a surface on each screen" \
+	sh -c "$ASK lock | grep -q 'locked=1 client=1 keyboard=1'"
+i=0
+while kill -0 "$PID" 2>/dev/null && [ $i -lt 50 ]; do
+	i=$((i + 1))
+	sleep 0.1
+done
+refute "and borealis ends with it" kill -0 "$PID"
 PID=
 finish
 

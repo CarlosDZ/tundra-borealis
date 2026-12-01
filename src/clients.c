@@ -199,7 +199,8 @@ static bool visible(const struct wl_client *client,
 	    fixed_privilege_of(wl_global_get_interface(global)->name);
 	if (!need)
 		return true;
-	if (need == FIXED_LOCK && client == s->locker)
+	if (need == FIXED_LOCK &&
+	    (client == s->locker || (s->entry && client == s->entry_client)))
 		return true;
 	struct fixed_run *r = clients_run_of(s, (struct wl_client *)client);
 	return r && (s->fixed[r->canvas].p[r->prog].privileges & need) == need;
