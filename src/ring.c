@@ -11,6 +11,7 @@
 #include <wlr/types/wlr_scene.h>
 
 #include "anim.h"
+#include "cursor.h"
 #include "outputs.h"
 #include "pixbuf.h"
 #include "ring.h"
@@ -215,23 +216,6 @@ void rings_input(struct server *s) {
 		kick(s);
 }
 
-static uint32_t color_of(struct server *s, const char *name) {
-	char own[WHEEL_NAME_MAX + 16];
-	size_t n = strlen(name);
-	int hex = n == 6;
-	for (size_t i = 0; hex && i < n; i++)
-		hex = (name[i] >= '0' && name[i] <= '9') ||
-		      (name[i] >= 'a' && name[i] <= 'f') ||
-		      (name[i] >= 'A' && name[i] <= 'F');
-	if (hex)
-		return 0xff000000u | (uint32_t)strtoul(name, NULL, 16);
-	if (!s->theme)
-		return s->colors.focus;
-	snprintf(own, sizeof(own), "borealis.%s", name);
-	return tdraw_theme_color(
-	    s->theme, own, tdraw_theme_color(s->theme, name, s->colors.focus));
-}
-
 void rings_theme(struct server *s) {
 	uint32_t stops[WHEEL_COLORS];
 	struct ring *r;
@@ -243,7 +227,7 @@ void rings_theme(struct server *s) {
 			        RING_FOCUS_MS);
 	}
 	for (int i = 0; i < s->wheel.ncolors; i++)
-		stops[i] = color_of(s, s->wheel.colors[i]);
+		stops[i] = colors_named(s->theme, s->wheel.colors[i], s->colors.focus);
 	wheel_lut(stops, s->wheel.ncolors, s->wheel_lut);
 	paint_all(s, now_ms());
 	kick(s);
@@ -276,30 +260,62 @@ static void load(struct server *s) {
 		fprintf(stderr, "borders: %s, the defaults instead\n", err);
 }
 
+static int arm(struct server *s) {
+	char dir[4096];
+	config_path(dir, sizeof(dir), "");
+	if (s->wheel_wd >= 0)
+		inotify_rm_watch(s->wheel_inotify, s->wheel_wd);
+	for (s->wheel_level = 0; s->wheel_level < 16; s->wheel_level++) {
+		s->wheel_wd = inotify_add_watch(
+		    s->wheel_inotify, dir,
+		    s->wheel_level ? IN_CREATE | IN_MOVED_TO
+		                   : IN_CLOSE_WRITE | IN_MOVED_TO | IN_DELETE);
+		if (s->wheel_wd >= 0)
+			return 0;
+		char *slash = strrchr(dir, '/');
+		if (!slash || slash == dir)
+			break;
+		*slash = '\0';
+	}
+	s->wheel_wd = -1;
+	return -1;
+}
+
 static int on_watch(int fd, uint32_t mask, void *data) {
 	struct server *s = data;
 	char buf[4096];
 	(void)mask;
-	int mine = 0;
+	int mine = 0, deeper = 0;
 	ssize_t n;
 	while ((n = read(fd, buf, sizeof(buf))) > 0) {
 		for (char *p = buf; p < buf + n;) {
 			struct inotify_event *e = (struct inotify_event *)p;
-			if (e->len && !strcmp(e->name, "borders"))
-				mine = 1;
+			if (s->wheel_level && e->len)
+				deeper = 1;
+			else if (e->len && !strcmp(e->name, "borders"))
+				mine |= 1;
+			else if (e->len && !strcmp(e->name, "cursor"))
+				mine |= 2;
 			p += sizeof(*e) + e->len;
 		}
 	}
-	if (mine) {
+	if (deeper) {
+		int was = s->wheel_level;
+		arm(s);
+		if (s->wheel_level < was)
+			mine = 3;
+	}
+	if (mine & 1) {
 		load(s);
 		rings_theme(s);
 	}
+	if (mine & 2)
+		cursor_reload(s);
 	return 0;
 }
 
 int rings_init(struct server *s) {
 	struct wl_event_loop *loop = wl_display_get_event_loop(s->display);
-	char dir[4096];
 	load(s);
 	anim_set(&s->wheel_speed, 0);
 	s->wheel_timer = wl_event_loop_add_timer(loop, tick, s);
@@ -307,11 +323,9 @@ int rings_init(struct server *s) {
 		fprintf(stderr, "cannot time the borders\n");
 		return -1;
 	}
-	config_path(dir, sizeof(dir), "");
+	s->wheel_wd = -1;
 	s->wheel_inotify = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
-	if (s->wheel_inotify >= 0 &&
-	    inotify_add_watch(s->wheel_inotify, dir,
-	                      IN_CLOSE_WRITE | IN_MOVED_TO | IN_DELETE) >= 0)
+	if (s->wheel_inotify >= 0 && arm(s) == 0)
 		s->wheel_watch = wl_event_loop_add_fd(loop, s->wheel_inotify,
 		                                      WL_EVENT_READABLE, on_watch, s);
 	rings_theme(s);

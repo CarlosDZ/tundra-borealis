@@ -51,7 +51,8 @@ OBJS = $(SRCS:src/%.c=$(BUILD)/%.o)
 DEPS = $(OBJS:.o=.d)
 
 ART = $(patsubst data/art/%.toas,$(BUILD)/art/%.toa,\
-      $(wildcard data/art/*.toas data/art/*/*.toas))
+      $(wildcard data/art/*.toas data/art/*/*.toas)) \
+      $(BUILD)/art/cursor.shapes
 
 all: $(TARGET) $(ART)
 
@@ -73,6 +74,10 @@ $(SERVER_PROTO)/xdg-shell-protocol.c:
 
 $(SERVER_PROTO)/%-protocol.o: $(SERVER_PROTO)/%-protocol.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(TUNDRA_WL_CFLAGS) -c $< -o $@
+
+$(BUILD)/art/cursor.shapes: data/art/cursor.shapes
+	@mkdir -p $(dir $@)
+	cp $< $@
 
 $(BUILD)/art/%.toa: data/art/%.toas
 	@mkdir -p $(dir $@)

@@ -1,4 +1,6 @@
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <tundra/draw.h>
 
 #include "colors.h"
@@ -62,4 +64,17 @@ uint32_t colors_grad(uint32_t top, uint32_t low, int y, int h) {
 
 uint32_t colors_background_at(const struct colors *c, int flat, int y, int h) {
 	return flat ? c->background : colors_grad(c->background, c->low, y, h);
+}
+
+uint32_t colors_named(const struct tdraw_theme *t, const char *name,
+                      uint32_t fallback) {
+	size_t n = strlen(name);
+	int hex = n == 6;
+	for (size_t i = 0; hex && i < n; i++)
+		hex = (name[i] >= '0' && name[i] <= '9') ||
+		      (name[i] >= 'a' && name[i] <= 'f') ||
+		      (name[i] >= 'A' && name[i] <= 'F');
+	if (hex)
+		return 0xff000000u | (uint32_t)strtoul(name, NULL, 16);
+	return look(t, name, fallback);
 }

@@ -10,6 +10,7 @@
 #include "head.h"
 #include "keys.h"
 #include "motion.h"
+#include "pointer.h"
 #include "prefs.h"
 #include "screens.h"
 #include "status.h"
@@ -41,7 +42,13 @@ struct server {
 	struct wlr_virtual_pointer_manager_v1 *virtual_pointers;
 	struct wlr_session *session;
 	struct wlr_cursor *cursor;
-	struct wlr_xcursor_manager *cursor_mgr;
+	struct pointer_conf pconf;
+	struct pointer_shapes pshapes;
+	struct pixbuf *pbuf[POINTER_SHAPES];
+	int phot[POINTER_SHAPES][2], psize, pclient;
+	enum pointer_shape pshape;
+	struct wlr_cursor_shape_manager_v1 *shape_mgr;
+	struct wl_listener set_shape;
 	struct wlr_pointer_gestures_v1 *gestures;
 
 	struct wl_list outputs;
@@ -89,7 +96,7 @@ struct server {
 	struct anim wheel_speed;
 	uint64_t wheel_at, last_input;
 	struct wl_event_source *wheel_timer, *wheel_watch;
-	int wheel_inotify;
+	int wheel_inotify, wheel_wd, wheel_level;
 	struct status status;
 	struct fills *fills;
 	struct wl_event_source *theme_source, *minute_source;

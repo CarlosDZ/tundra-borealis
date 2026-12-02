@@ -13,6 +13,8 @@ struct colors {
 void colors_load(struct colors *c, const struct tdraw_theme *t);
 
 void colors_rgba(uint32_t argb, float out[4]);
+uint32_t colors_named(const struct tdraw_theme *t, const char *name,
+                      uint32_t fallback);
 
 uint32_t colors_darker(uint32_t argb, int pct);
 uint32_t colors_grad(uint32_t top, uint32_t low, int y, int h);

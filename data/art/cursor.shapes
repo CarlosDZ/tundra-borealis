@@ -1,0 +1,25 @@
+# The cursor of Tundra (DR-283): each shape is one or more polygons on a
+# grid, filled with the fill color and outlined with the other, black and
+# white unless the theme says otherwise; hot is the point that clicks.
+
+grid = 32
+
+arrow {
+	hot = 4 2
+	poly = 4 2  4 25  9.5 20  13 28.5  17 26.8  13.6 18.6  21 18.6
+}
+
+text {
+	hot = 16 16
+	poly = 11 3  21 3  21 5.5  17.2 5.5  17.2 26.5  21 26.5  21 29  11 29  11 26.5  14.8 26.5  14.8 5.5  11 5.5
+}
+
+hand {
+	hot = 13 3
+	poly = 11 4.5  12 3  14 3  15 4.5  15 13  17 12  19 12.5  19.5 13.5  21 13  22.5 14  23 15.5  23 23  20.5 29  12.5 29  8.5 23.5  5.5 19  5.8 17.2  7.5 17  11 20.5
+}
+
+wait {
+	hot = 16 16
+	poly = 8 3  24 3  24 6  18.5 16  24 26  24 29  8 29  8 26  13.5 16  8 6
+}

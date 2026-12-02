@@ -8,17 +8,20 @@
 #include <sys/time.h>
 #include <sys/un.h>
 #include <time.h>
+#include <tundra/draw.h>
 #include <unistd.h>
 #include <wlr/backend/headless.h>
 #include <wlr/backend/multi.h>
 #include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/interfaces/wlr_pointer.h>
 #include <wlr/types/wlr_cursor.h>
+#include <wlr/types/wlr_cursor_shape_v1.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
 #include <wlr/types/wlr_session_lock_v1.h>
 
+#include "cursor.h"
 #include "fill.h"
 #include "flare.h"
 #include "header.h"
@@ -93,6 +96,50 @@ static void list_moving(struct server *s, FILE *f) {
 		        (int)(veil_cover(w->veil, now) * 100 + 0.5));
 	}
 	fprintf(f, "ghosts %d\n", veils_ghosts(s));
+}
+
+static void show_cursor(struct server *s, FILE *f) {
+	const struct pixbuf *b = s->pbuf[s->pshape];
+	uint32_t fill = colors_named(s->theme, s->pconf.fill, CURSOR_FILL);
+	int n = 0, w = b ? b->base.width : 0, h = b ? b->base.height : 0;
+	for (int y = 0; y < h; y++)
+		for (int x = 0; x < w; x++)
+			n += b->px[(size_t)y * (b->stride / 4) + (size_t)x] == fill;
+	fprintf(
+	    f,
+	    "cursor %s size %d box %d %d client %d png %d fill %08x painted %d\n",
+	    pointer_name(s->pshape), s->psize, w, h, s->pclient, s->pconf.png, fill,
+	    n);
+}
+
+static void save_cursor(struct server *s, FILE *f, const char *path) {
+	struct pixbuf *b = s->pbuf[s->pshape];
+	void *png = NULL;
+	size_t len = 0;
+	FILE *out;
+	if (!b ||
+	    tdraw_capture(b->canvas, 0, 0, b->base.width, b->base.height, &png,
+	                  &len) < 0 ||
+	    !(out = fopen(path, "w"))) {
+		free(png);
+		fprintf(f, "error: no cursor\n");
+		return;
+	}
+	fwrite(png, 1, len, out);
+	fclose(out);
+	free(png);
+}
+
+static void ask_shape(struct server *s, const char *name) {
+	for (uint32_t v = 1; v < 64; v++) {
+		const char *n = wlr_cursor_shape_v1_name(v);
+		if (!n || strcmp(n, name))
+			continue;
+		struct wlr_cursor_shape_manager_v1_request_set_shape_event e = {
+		    .seat_client = s->seat->pointer_state.focused_client, .shape = v};
+		wl_signal_emit_mutable(&s->shape_mgr->events.request_set_shape, &e);
+		return;
+	}
 }
 
 static void show_output(struct server *s, FILE *f, const char *role,
@@ -421,6 +468,18 @@ static int run(struct server *s, const char *line, FILE *f) {
 	unsigned int id;
 	double x, y;
 	unsigned int fingers;
+	if (strcmp(line, "cursor") == 0) {
+		show_cursor(s, f);
+		return 0;
+	}
+	if (strncmp(line, "cursor-png ", 11) == 0) {
+		save_cursor(s, f, line + 11);
+		return 0;
+	}
+	if (strncmp(line, "cursor-shape ", 13) == 0) {
+		ask_shape(s, line + 13);
+		return 0;
+	}
 	if (strcmp(line, "head-away") == 0) {
 		struct header *h = outputs_header(s, outputs_main(s));
 		struct header_info i;

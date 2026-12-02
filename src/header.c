@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include <wlr/types/wlr_scene.h>
 
+#include "cursor.h"
 #include "fill.h"
 #include "header.h"
 #include "outputs.h"
@@ -426,6 +427,7 @@ static int on_theme(int fd, uint32_t mask, void *data) {
 		status_theme(s);
 		fill_theme(s);
 		rings_theme(s);
+		cursor_reload(s);
 		outputs_recolor(s);
 		server_arrange_all(s);
 	}

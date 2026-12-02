@@ -14,9 +14,9 @@
 #include <wlr/types/wlr_switch.h>
 #include <wlr/types/wlr_virtual_keyboard_v1.h>
 #include <wlr/types/wlr_virtual_pointer_v1.h>
-#include <wlr/types/wlr_xcursor_manager.h>
 #include <xkbcommon/xkbcommon.h>
 
+#include "cursor.h"
 #include "flare.h"
 #include "input.h"
 #include "lock.h"
@@ -29,7 +29,6 @@
 
 #define REPEAT_RATE 25
 #define REPEAT_DELAY 600
-#define CURSOR_SIZE 24
 #define DEFAULT_TERMINAL "frost"
 
 struct keyboard {
@@ -87,7 +86,7 @@ static void pointer_update(struct server *s, uint32_t time, int follow) {
 		input_focus(s, 0);
 	}
 	if (!surface) {
-		wlr_cursor_set_xcursor(s->cursor, s->cursor_mgr, "default");
+		cursor_show(s, POINTER_ARROW);
 		wlr_seat_pointer_clear_focus(s->seat);
 		return;
 	}
@@ -415,6 +414,7 @@ static void cursor_motion(struct wl_listener *listener, void *data) {
 	if (s->pointer_locked)
 		return;
 	wlr_cursor_move(s->cursor, &e->pointer->base, e->delta_x, e->delta_y);
+	cursor_moved(s);
 	pointer_update(s, e->time_msec, 1);
 }
 
@@ -425,6 +425,7 @@ static void cursor_motion_absolute(struct wl_listener *listener, void *data) {
 	if (s->pointer_locked)
 		return;
 	wlr_cursor_warp_absolute(s->cursor, &e->pointer->base, e->x, e->y);
+	cursor_moved(s);
 	pointer_update(s, e->time_msec, 1);
 }
 
@@ -546,9 +547,11 @@ static void hold_end(struct wl_listener *listener, void *data) {
 static void request_set_cursor(struct wl_listener *listener, void *data) {
 	struct server *s = wl_container_of(listener, s, request_set_cursor);
 	struct wlr_seat_pointer_request_set_cursor_event *e = data;
-	if (e->seat_client == s->seat->pointer_state.focused_client)
+	if (e->seat_client == s->seat->pointer_state.focused_client) {
 		wlr_cursor_set_surface(s->cursor, e->surface, e->hotspot_x,
 		                       e->hotspot_y);
+		s->pclient = 1;
+	}
 }
 
 static void request_set_selection(struct wl_listener *listener, void *data) {
@@ -575,12 +578,11 @@ int input_init(struct server *s) {
 	wl_list_init(&s->keyboards);
 	keys_init(&s->keys);
 	s->cursor = wlr_cursor_create();
-	s->cursor_mgr = wlr_xcursor_manager_create(NULL, CURSOR_SIZE);
 	s->gestures = wlr_pointer_gestures_v1_create(s->display);
 	s->virtual_keyboards = wlr_virtual_keyboard_manager_v1_create(s->display);
 	s->virtual_pointers = wlr_virtual_pointer_manager_v1_create(s->display);
-	if (!s->cursor || !s->cursor_mgr || !s->gestures || !s->virtual_keyboards ||
-	    !s->virtual_pointers)
+	if (!s->cursor || !s->gestures || !s->virtual_keyboards ||
+	    !s->virtual_pointers || cursor_init(s) < 0)
 		return -1;
 	wlr_cursor_attach_output_layout(s->cursor, s->output_layout);
 
@@ -637,10 +639,8 @@ void input_finish(struct server *s) {
 		wl_list_remove(&s->new_virtual_pointer.link);
 		s->input_ready = 0;
 	}
-	if (s->cursor_mgr)
-		wlr_xcursor_manager_destroy(s->cursor_mgr);
+	cursor_finish(s);
 	if (s->cursor)
 		wlr_cursor_destroy(s->cursor);
-	s->cursor_mgr = NULL;
 	s->cursor = NULL;
 }
