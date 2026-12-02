@@ -3,6 +3,7 @@
 
 #include <wayland-server-core.h>
 
+#include "anim.h"
 #include "clients.h"
 #include "colors.h"
 #include "desk.h"
@@ -11,6 +12,7 @@
 #include "prefs.h"
 #include "screens.h"
 #include "status.h"
+#include "wheel.h"
 
 struct fills;
 struct tdraw_theme;
@@ -76,10 +78,13 @@ struct server {
 
 	struct tdraw_theme *theme;
 	struct colors colors;
-	struct {
-		uint32_t outside, line;
-		struct pixbuf *buf[4];
-	} round[2];
+	struct wheel_conf wheel;
+	uint32_t wheel_lut[WHEEL_LUT];
+	double wheel_rot;
+	struct anim wheel_speed;
+	uint64_t wheel_at, last_input;
+	struct wl_event_source *wheel_timer, *wheel_watch;
+	int wheel_inotify;
 	struct status status;
 	struct fills *fills;
 	struct wl_event_source *theme_source, *minute_source;

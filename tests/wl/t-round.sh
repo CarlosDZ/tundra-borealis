@@ -27,14 +27,13 @@ check "the four corners of a window are round" sh -c \
 	"$ASK corner $(id_of a) | grep -q 'shown=4 br=$((w - 8)),$((h - 8)) '"
 check "outside the arc, the background" sh -c \
 	"$ASK corner $(id_of a) | grep -q 'outside=$(color background) '"
-check "the arc of the focused one, in the focus color" sh -c \
-	"$ASK corner $(id_of a) | grep -q 'line=$(color focus)\$'"
+check "the arc shows the wheel, not the background" sh -c \
+	"! $ASK corner $(id_of a) | grep -q 'line=$(color background)\$'"
 
 open b
 wait_settled 2
-check "the others, in the border color" sh -c \
-	"$ASK corner $(id_of a) | grep -q 'line=$(color border)\$' ||
-	 $ASK corner $(id_of b) | grep -q 'line=$(color border)\$'"
+check "both windows have their round corners" sh -c \
+	"$ASK corner $(id_of a) | grep -q 'shown=4' && $ASK corner $(id_of b) | grep -q 'shown=4'"
 
 chord 125 33
 sleep 0.3

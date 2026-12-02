@@ -21,6 +21,7 @@
 #include "input.h"
 #include "lock.h"
 #include "outputs.h"
+#include "ring.h"
 #include "sleep.h"
 #include "spawn.h"
 #include "xdg.h"
@@ -259,6 +260,7 @@ static void keyboard_key(struct wl_listener *listener, void *data) {
 	struct wlr_keyboard_key_event *e = data;
 	int pressed = e->state == WL_KEYBOARD_KEY_STATE_PRESSED;
 
+	rings_input(s);
 	if (pressed && switch_vt(s, k->wlr, e->keycode))
 		return;
 	struct keys_result r;
@@ -404,6 +406,7 @@ static void new_virtual_pointer(struct wl_listener *listener, void *data) {
 static void cursor_motion(struct wl_listener *listener, void *data) {
 	struct server *s = wl_container_of(listener, s, cursor_motion);
 	struct wlr_pointer_motion_event *e = data;
+	rings_input(s);
 	if (s->pointer_locked)
 		return;
 	wlr_cursor_move(s->cursor, &e->pointer->base, e->delta_x, e->delta_y);
@@ -413,6 +416,7 @@ static void cursor_motion(struct wl_listener *listener, void *data) {
 static void cursor_motion_absolute(struct wl_listener *listener, void *data) {
 	struct server *s = wl_container_of(listener, s, cursor_motion_absolute);
 	struct wlr_pointer_motion_absolute_event *e = data;
+	rings_input(s);
 	if (s->pointer_locked)
 		return;
 	wlr_cursor_warp_absolute(s->cursor, &e->pointer->base, e->x, e->y);
@@ -422,6 +426,7 @@ static void cursor_motion_absolute(struct wl_listener *listener, void *data) {
 static void cursor_button(struct wl_listener *listener, void *data) {
 	struct server *s = wl_container_of(listener, s, cursor_button);
 	struct wlr_pointer_button_event *e = data;
+	rings_input(s);
 	if (s->pointer_locked)
 		return;
 	wlr_seat_pointer_notify_button(s->seat, e->time_msec, e->button, e->state);

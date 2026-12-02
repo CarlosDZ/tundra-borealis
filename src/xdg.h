@@ -5,6 +5,7 @@
 #include <wlr/types/wlr_xdg_shell.h>
 #include <wlr/util/box.h>
 
+#include "ring.h"
 #include "server.h"
 
 #define XDG_GAP 8
@@ -24,7 +25,7 @@ struct window {
 	struct wlr_scene_tree *tree;
 	struct wlr_scene_rect *border;
 	struct wlr_scene_tree *surface;
-	struct wlr_scene_buffer *corner[4];
+	struct ring *ring;
 	struct wlr_scene_tree *popups;
 	struct wlr_box box;
 
@@ -51,6 +52,5 @@ struct window *xdg_popup_owner(struct popup *p);
 
 void xdg_place(struct window *w, int index, struct wlr_box r, int focused);
 void xdg_fullscreen(struct window *w, int index, int width, int height);
-void xdg_finish(struct server *s);
 
 #endif

@@ -29,6 +29,7 @@
 #include "input.h"
 #include "lock.h"
 #include "outputs.h"
+#include "ring.h"
 #include "server.h"
 #include "sleep.h"
 #include "spawn.h"
@@ -245,6 +246,7 @@ int server_run(char **entry) {
 	s.minute_fd = -1;
 	s.status.uevent_fd = -1;
 	wl_list_init(&s.entry_gone.link);
+	s.wheel_inotify = -1;
 	s.entry = entry != NULL;
 	desk_init(&s.desk, 0, 0);
 	load_config(&s);
@@ -303,7 +305,8 @@ int server_run(char **entry) {
 		goto out;
 	}
 	wlr_scene_node_set_enabled(&s.limbo->node, false);
-	if (header_init(&s) < 0 || status_init(&s) < 0 || fill_init(&s) < 0)
+	if (header_init(&s) < 0 || status_init(&s) < 0 || fill_init(&s) < 0 ||
+	    rings_init(&s) < 0)
 		goto out;
 
 	s.seat = wlr_seat_create(s.display, "seat0");
@@ -368,7 +371,7 @@ out:
 	lock_finish(&s);
 	sleep_finish(&s);
 	flare_finish(&s);
-	xdg_finish(&s);
+	rings_finish(&s);
 	wl_list_remove(&s.entry_gone.link);
 	control_finish();
 	clients_finish(&s);

@@ -111,8 +111,8 @@ as it is. Each session starts in suspend: closing the lid locks, and once the
 lock is shown asks logind to suspend. With Super + S, closing it only turns off
 the inner screen, and locks too when no other screen is on; opening it turns
 the inner screen on. A sleep asked from elsewhere waits, with a delay
-inhibitor, until the lock is shown. Without the system bus, the lid is left to
-logind.
+inhibitor, until the lock is shown. Without the system bus, or inside another
+compositor, the lid is left to logind.
 
 borealis starts `/usr/bin/tundra-flare` with the session, and again if it dies,
 the same three times in 10 s as a fixed program. Only that connection sees

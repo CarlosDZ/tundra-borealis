@@ -1,5 +1,6 @@
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <systemd/sd-bus.h>
 #include <unistd.h>
 #include <wlr/types/wlr_output.h>
@@ -81,6 +82,11 @@ int sleep_init(struct server *s) {
 	(void)on_bus;
 	return 0;
 #else
+	if (getenv("WAYLAND_DISPLAY")) {
+		fprintf(stderr, "logind: inside another compositor; the lid is left "
+		                "to it\n");
+		return 0;
+	}
 	if (sd_bus_open_system(&bus) < 0) {
 		fprintf(stderr, "logind: no system bus; the lid is left to it\n");
 		bus = NULL;

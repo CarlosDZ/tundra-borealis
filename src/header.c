@@ -11,6 +11,7 @@
 #include "header.h"
 #include "outputs.h"
 #include "pixbuf.h"
+#include "ring.h"
 #include "server.h"
 
 struct header {
@@ -254,6 +255,7 @@ static int on_theme(int fd, uint32_t mask, void *data) {
 	if (load_theme(s)) {
 		status_theme(s);
 		fill_theme(s);
+		rings_theme(s);
 		outputs_recolor(s);
 		server_arrange_all(s);
 	}

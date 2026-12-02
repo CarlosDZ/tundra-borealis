@@ -5,8 +5,6 @@
 #include <wlr/util/edges.h>
 
 #include "input.h"
-#include "pixbuf.h"
-#include "round.h"
 #include "xdg.h"
 
 #define XDG_SHELL_VERSION 6
@@ -58,54 +56,6 @@ struct window *xdg_popup_owner(struct popup *p) {
 	return from_toplevel(p->server, x->toplevel);
 }
 
-static struct pixbuf *corner_buf(struct server *s, int focused, int k) {
-	uint32_t outside = s->colors.background;
-	uint32_t line = focused ? s->colors.focus : s->colors.border;
-	uint32_t px[XDG_RADIUS * XDG_RADIUS];
-	if (s->round[focused].buf[k] && s->round[focused].outside == outside &&
-	    s->round[focused].line == line)
-		return s->round[focused].buf[k];
-	for (int c = 0; c < 4; c++) {
-		struct pixbuf *b = pixbuf_new(XDG_RADIUS, XDG_RADIUS);
-		pixbuf_drop(s->round[focused].buf[c]);
-		s->round[focused].buf[c] = b;
-		if (!b)
-			continue;
-		round_corner(XDG_RADIUS, XDG_BORDER, outside, line,
-		             (enum round_corner)c, px);
-		for (int y = 0; y < XDG_RADIUS; y++)
-			memcpy((char *)b->px + (size_t)y * b->stride, px + y * XDG_RADIUS,
-			       sizeof(px[0]) * XDG_RADIUS);
-	}
-	s->round[focused].outside = outside;
-	s->round[focused].line = line;
-	return s->round[focused].buf[k];
-}
-
-static void corners(struct window *w, int focused, int ow, int oh) {
-	int on = ow >= 2 * XDG_RADIUS && oh >= 2 * XDG_RADIUS;
-	int x[4] = {0, ow - XDG_RADIUS, 0, ow - XDG_RADIUS};
-	int y[4] = {0, 0, oh - XDG_RADIUS, oh - XDG_RADIUS};
-	for (int k = 0; k < 4; k++) {
-		struct pixbuf *b = on ? corner_buf(w->server, focused, k) : NULL;
-		wlr_scene_node_set_enabled(&w->corner[k]->node, b != NULL);
-		if (!b)
-			continue;
-		if (w->corner[k]->buffer != &b->base)
-			wlr_scene_buffer_set_buffer(w->corner[k], &b->base);
-		wlr_scene_node_set_position(&w->corner[k]->node, x[k], y[k]);
-	}
-}
-
-void xdg_finish(struct server *s) {
-	for (int f = 0; f < 2; f++) {
-		for (int k = 0; k < 4; k++) {
-			pixbuf_drop(s->round[f].buf[k]);
-			s->round[f].buf[k] = NULL;
-		}
-	}
-}
-
 static void clip(struct window *w) {
 	struct wlr_box g = w->toplevel->base->geometry;
 	struct wlr_box c = {g.x, g.y, w->box.width, w->box.height};
@@ -127,7 +77,8 @@ static void place_dialog(struct window *d) {
 	colors_rgba(d->server->colors.focus, focus);
 	wlr_scene_rect_set_size(d->border, r.w, r.h);
 	wlr_scene_rect_set_color(d->border, focus);
-	corners(d, 0, 0, 0);
+	ring_place(d->server, d->ring, 1, p->box.x + r.x, p->box.y + r.y, r.w, r.h,
+	           0, desk_find(&d->server->desk, xdg_root(d)->id));
 	if ((g.width > iw || g.height > ih) &&
 	    (iw != d->box.width || ih != d->box.height))
 		wlr_xdg_toplevel_set_size(d->toplevel, iw, ih);
@@ -179,7 +130,8 @@ void xdg_place(struct window *w, int index, struct wlr_box r, int focused) {
 	            border);
 	wlr_scene_rect_set_size(w->border, ow, oh);
 	wlr_scene_rect_set_color(w->border, border);
-	corners(w, focused != 0, ow, oh);
+	ring_place(w->server, w->ring, focused != 0, x, y, ow, oh, XDG_RADIUS,
+	           index);
 	if (cw != w->box.width || ch != w->box.height)
 		wlr_xdg_toplevel_set_size(w->toplevel, cw, ch);
 	w->box.x = x + XDG_BORDER;
@@ -196,7 +148,7 @@ void xdg_fullscreen(struct window *w, int index, int width, int height) {
 	wlr_scene_node_set_position(&w->tree->node, 0, 0);
 	wlr_scene_rect_set_size(w->border, width, height);
 	wlr_scene_rect_set_color(w->border, backdrop);
-	corners(w, 0, 0, 0);
+	ring_hide(w->ring);
 	inset(w, 0);
 	if (!w->fullscreen) {
 		w->fullscreen = 1;
@@ -401,6 +353,7 @@ static void window_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&w->request_maximize.link);
 	wl_list_remove(&w->link);
 	wlr_scene_node_destroy(&w->tree->node);
+	ring_free(w->ring);
 	free(w);
 }
 
@@ -426,17 +379,11 @@ static void new_toplevel(struct wl_listener *listener, void *data) {
 	colors_rgba(s->colors.border, border);
 	w->border = wlr_scene_rect_create(w->tree, 0, 0, border);
 	w->surface = wlr_scene_xdg_surface_create(w->tree, t->base);
-	int corners_ok = 1;
-	for (int k = 0; k < 4; k++) {
-		w->corner[k] = wlr_scene_buffer_create(w->tree, NULL);
-		if (w->corner[k])
-			wlr_scene_node_set_enabled(&w->corner[k]->node, false);
-		else
-			corners_ok = 0;
-	}
+	w->ring = ring_new(w->tree);
 	w->popups = wlr_scene_tree_create(w->tree);
-	if (!w->border || !w->surface || !w->popups || !corners_ok) {
+	if (!w->border || !w->surface || !w->popups || !w->ring) {
 		wlr_scene_node_destroy(&w->tree->node);
+		ring_free(w->ring);
 		free(w);
 		return;
 	}

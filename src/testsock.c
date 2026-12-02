@@ -311,22 +311,38 @@ static void swipe(unsigned int fingers, double dx, double dy) {
 
 static void show_corner(struct server *s, FILE *f, unsigned int id) {
 	struct window *w = xdg_window(s, id);
-	int shown = 0;
+	int shown = 0, x, y, wd, h;
 	if (!w) {
 		fprintf(f, "corner none\n");
 		return;
 	}
-	for (int k = 0; k < 4; k++)
-		shown += w->corner[k]->node.enabled;
-	struct wlr_scene_node *br = &w->corner[3]->node;
-	uint32_t outside = 0, line = 0;
-	if (w->corner[0]->buffer) {
-		struct pixbuf *b = wl_container_of(w->corner[0]->buffer, b, base);
-		outside = b->px[0];
-		line = b->px[2 * XDG_RADIUS + 3];
+	for (int k = 0; k < 4 && ring_shown(w->ring); k++) {
+		ring_part_box(w->ring, k, &x, &y, &wd, &h);
+		shown += wd > 0;
 	}
+	ring_part_box(w->ring, 3, &x, &y, &wd, &h);
 	fprintf(f, "corner %u shown=%d br=%d,%d outside=%08x line=%08x\n", id,
-	        shown, br->x, br->y, outside, line);
+	        shown, x, y, ring_pixel(w->ring, 0, 0, 0),
+	        ring_pixel(w->ring, 0, 3, 2));
+}
+
+static void show_borders(struct server *s, FILE *f) {
+	struct timespec t;
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	uint64_t now = (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
+	unsigned int id = s->desk.focus[desk_index(s->desk.grid.focus)];
+	struct window *w = id ? xdg_window(s, id) : NULL;
+	int x, y, wd, h, sx = 0;
+	if (w)
+		ring_part_box(w->ring, 4, &x, &y, &wd, &h), sx = wd / 2;
+	fprintf(f,
+	        "borders animate=%s turning=%d rot=%d fps=%d turn=%d focused=%d "
+	        "unfocused=%d "
+	        "window=%u intensity=%d sample=%08x\n",
+	        wheel_mode_name(s->wheel.animate), s->wheel_at != 0,
+	        (int)s->wheel_rot, s->wheel.fps, s->wheel.turn, s->wheel.focused,
+	        s->wheel.unfocused, id, w ? ring_intensity(w->ring, now) : -1,
+	        w ? ring_pixel(w->ring, 4, sx, 0) : 0);
 }
 
 static void show_lock(struct server *s, FILE *f) {
@@ -389,6 +405,20 @@ static int run(struct server *s, const char *line, FILE *f) {
 		fprintf(f, "flare client=%d bound=%d surfaces=%d keyboard=%d runs=%u\n",
 		        s->flare != NULL, s->flare_res != NULL, flare_surfaces(s),
 		        k != NULL && k == flare_keyboard(s), s->flare_runs);
+		return 0;
+	}
+	if (strcmp(line, "borders") == 0) {
+		show_borders(s, f);
+		return 0;
+	}
+	if (sscanf(line, "intensity %u", &id) == 1) {
+		struct window *w = xdg_window(s, id);
+		struct timespec t;
+		clock_gettime(CLOCK_MONOTONIC, &t);
+		fprintf(f, "intensity %u %d\n", id,
+		        w ? ring_intensity(w->ring, (uint64_t)t.tv_sec * 1000 +
+		                                        (uint64_t)t.tv_nsec / 1000000)
+		          : -1);
 		return 0;
 	}
 	if (sscanf(line, "corner %u", &id) == 1) {
