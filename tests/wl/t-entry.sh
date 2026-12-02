@@ -11,6 +11,7 @@ while [ ! -S "$WORK/borealis-test" ] && [ $i -lt 50 ]; do
 done
 sleep 0.5
 check "the entry mode shows its program" sh -c "$ASK windows | grep -q entry"
+refute "and no pixel art in the empty canvases" sh -c "$ASK fills | grep -q '^fill '"
 refute "with no header" sh -c "$ASK header | grep -q '^header '"
 ask key 125 down >/dev/null
 ask key 20 down >/dev/null

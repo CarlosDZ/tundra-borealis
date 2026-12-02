@@ -27,7 +27,7 @@ Esc. Super + T starts `frost`, or the command in `TUNDRA_BOREALIS_TERMINAL`.
 
 With `--entry`, borealis shows only that program, as the login of
 tundra-icegate does: no header, no fixed programs and no shortcuts but the
-consoles, and it ends with 0 when the program does. That program, and no other,
+consoles, nor pixel art in the holes, and it ends with 0 when the program does. That program, and no other,
 may lock the session to show itself on every screen.
 
 ## Canvases and shortcuts

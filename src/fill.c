@@ -193,6 +193,8 @@ void fill_holes(struct server *s, int index, const struct layout_rect *r, int n,
 	struct hole *old, next[LAYOUT_FREE_MAX];
 	if (!f)
 		return;
+	if (s->entry)
+		n = 0;
 	old = f->free[index];
 	if (n > LAYOUT_FREE_MAX)
 		n = LAYOUT_FREE_MAX;
