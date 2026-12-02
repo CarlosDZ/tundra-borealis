@@ -27,8 +27,35 @@ colored() {
 
 check "battery and brightness are read, each in its state" \
 	[ "$(status)" = "status battery 50 half 1 brightness 40 half 1" ]
-check "their icons and numbers are on the right" \
-	[ "$(ink 1000 280)" -gt 0 ]
+check "their icons are on the right" [ "$(ink 1000 280)" -gt 0 ]
+
+nums() {
+	ask nums | awk '$1 == "nums"'
+}
+
+num_at() {
+	[ "$(nums | cut -d' ' -f"$1")" = "$2" ]
+}
+
+waits() {
+	i=0
+	until "$@" || [ "$i" -gt 60 ]; do
+		i=$((i + 1))
+		sleep 0.1
+	done
+	"$@"
+}
+
+check "their numbers hidden at first" \
+	[ "$(nums | cut -d' ' -f2-7)" = "battery 50 0 brightness 40 0" ]
+icons=$(nums | cut -d' ' -f8-)
+printf '60\n' >"$LIGHT/brightness"
+ask uevent >/dev/null
+check "a change slides the number in" waits num_at 7 100
+check "and nothing else moves" [ "$(nums | cut -d' ' -f8-)" = "$icons" ]
+check "the number in the header" [ "$(nums | cut -d' ' -f6)" = 60 ]
+sleep 2.5
+check "after three seconds it slides out" waits num_at 7 0
 check "half the battery is yellow" colored ffd2a408
 
 printf '10\n' >"$BAT/energy_now"
@@ -36,6 +63,7 @@ ask uevent >/dev/null
 check "a uevent reads it again: empty" \
 	[ "$(status | cut -d' ' -f2-5)" = "battery 10 empty 1" ]
 check "and red" colored ffff1712
+check "a low battery keeps its number" waits num_at 4 100
 printf 'Charging\n' >"$BAT/status"
 ask uevent >/dev/null
 check "charging, whatever the level" \

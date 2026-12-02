@@ -1,7 +1,7 @@
 # The lid of the header: an open laptop; to suspend, its screen dark with a
 # moon; to keep going, its screen lit.
 
-size = 12 12
+size = 11 7
 
 palette {
 	. = clear
@@ -10,18 +10,13 @@ palette {
 }
 
 base {
-	row = ............
-	row = .tttttttttt.
-	row = .t........t.
-	row = .t........t.
-	row = .t........t.
-	row = .t........t.
-	row = .t........t.
-	row = .tttttttttt.
-	row = ............
-	row = tttttttttttt
-	row = .tttttttttt.
-	row = ............
+	row = .ttttttttt.
+	row = .t.......t.
+	row = .t.......t.
+	row = .t.......t.
+	row = .ttttttttt.
+	row = ...........
+	row = ttttttttttt
 }
 
 anim {
@@ -30,18 +25,13 @@ anim {
 
 frame {
 	ms = 1000
-	row = ............
-	row = .tttttttttt.
-	row = .tdddddtddt.
-	row = .tddddtdddt.
-	row = .tddddtdddt.
-	row = .tdddddtddt.
-	row = .tdddddddtt.
-	row = .tttttttttt.
-	row = ............
-	row = tttttttttttt
-	row = .tttttttttt.
-	row = ............
+	row = .ttttttttt.
+	row = .tddddtddt.
+	row = .tdddtdddt.
+	row = .tddddtddt.
+	row = .ttttttttt.
+	row = ...........
+	row = ttttttttttt
 }
 
 anim {
@@ -50,17 +40,11 @@ anim {
 
 frame {
 	ms = 1000
-	row = ............
-	row = .tttttttttt.
-	row = .tttttttttt.
-	row = .tttttttttt.
-	row = .tttttttttt.
-	row = .tttttttttt.
-	row = .tttttttttt.
-	row = .tttttttttt.
-	row = ............
-	row = tttttttttttt
-	row = .tttttttttt.
-	row = ............
+	row = .ttttttttt.
+	row = .ttttttttt.
+	row = .ttttttttt.
+	row = .ttttttttt.
+	row = .ttttttttt.
+	row = ...........
+	row = ttttttttttt
 }
-

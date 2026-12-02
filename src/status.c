@@ -18,7 +18,7 @@ static const char *sys_dir(void) {
 	return d && *d ? d : "/sys";
 }
 
-static uint64_t now_ms(void) {
+uint64_t status_now(void) {
 	struct timespec t;
 	clock_gettime(CLOCK_MONOTONIC, &t);
 	return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
@@ -31,7 +31,7 @@ static int same(const char *a, const char *b) {
 static int advance(struct status *st) {
 	struct tdraw_art *arts[3] = {st->battery.art, st->brightness.art,
 	                             st->lid.art};
-	uint64_t now = now_ms();
+	uint64_t now = status_now();
 	int next = -1;
 	for (int i = 0; i < 3; i++) {
 		struct tdraw_rect r;
@@ -47,6 +47,23 @@ static int advance(struct status *st) {
 	return next;
 }
 
+static int soonest(int a, int b) {
+	return a < 0 ? b : b < 0 ? a : a < b ? a : b;
+}
+
+static int wake_nums(struct status *st, uint64_t now) {
+	int next = -1;
+	for (int i = 0; i < HEAD_IND; i++) {
+		next = soonest(next, head_num_wake(&st->num[i], now));
+		double at = head_num_at(&st->num[i], now);
+		if (at != st->num_at[i]) {
+			st->num_at[i] = at;
+			st->drawn++;
+		}
+	}
+	return next;
+}
+
 static void schedule(struct status *st, int ms) {
 	if (st->frame_timer)
 		wl_event_source_timer_update(st->frame_timer, ms < 0   ? 0
@@ -56,7 +73,9 @@ static void schedule(struct status *st, int ms) {
 
 static int on_frame(void *data) {
 	struct server *s = data;
-	schedule(&s->status, advance(&s->status));
+	uint64_t now = status_now();
+	schedule(&s->status,
+	         soonest(advance(&s->status), wake_nums(&s->status, now)));
 	header_refresh(s);
 	return 0;
 }
@@ -69,7 +88,7 @@ static void play(struct art *a, const char *name, const char *state,
 
 void status_update(struct server *s) {
 	struct status *st = &s->status;
-	uint64_t now = now_ms();
+	uint64_t now = status_now();
 	power_read(sys_dir(), &st->power);
 	const char *b = power_battery_state(&st->power);
 	const char *l = power_brightness_state(&st->power);
@@ -83,7 +102,11 @@ void status_update(struct server *s) {
 	st->battery_state = b;
 	st->brightness_state = l;
 	st->lid_state = d;
-	schedule(st, advance(st));
+	head_num_feed(&st->num[0], st->power.battery,
+	              head_battery_sticky(st->power.battery, st->power.charging),
+	              now);
+	head_num_feed(&st->num[1], st->power.brightness, 0, now);
+	schedule(st, soonest(advance(st), wake_nums(st, now)));
 	header_refresh(s);
 }
 
@@ -95,6 +118,8 @@ void status_theme(struct server *s) {
 	    tdraw_art_theme(st->brightness.art, s->theme) == 1)
 		st->drawn++;
 	if (st->lid.art && tdraw_art_theme(st->lid.art, s->theme) == 1)
+		st->drawn++;
+	if (st->cells.art && tdraw_art_theme(st->cells.art, s->theme) == 1)
 		st->drawn++;
 }
 
@@ -129,9 +154,14 @@ int status_init(struct server *s) {
 	struct wl_event_loop *loop = wl_display_get_event_loop(s->display);
 	memset(st, 0, sizeof(*st));
 	st->uevent_fd = -1;
+	for (int i = 0; i < HEAD_IND; i++)
+		head_num_init(&st->num[i]);
 	art_load(&st->battery, "battery", s->theme);
 	art_load(&st->brightness, "brightness", s->theme);
 	art_load(&st->lid, "lid", s->theme);
+	art_load(&st->font, "font", s->theme);
+	art_load(&st->cells, "cells", s->theme);
+	glyphs_build(&st->glyphs, st->font.art);
 	st->frame_timer = wl_event_loop_add_timer(loop, on_frame, s);
 	if (!st->frame_timer) {
 		fprintf(stderr, "cannot time the icons\n");
@@ -159,6 +189,9 @@ void status_finish(struct server *s) {
 	art_unload(&st->battery);
 	art_unload(&st->brightness);
 	art_unload(&st->lid);
+	art_unload(&st->font);
+	art_unload(&st->cells);
+	glyphs_free(&st->glyphs);
 	st->uevent_source = st->frame_timer = NULL;
 	st->uevent_fd = -1;
 }

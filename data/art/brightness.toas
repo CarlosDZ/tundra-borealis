@@ -1,7 +1,7 @@
 # The brightness of the header (DR-181): a moon that waxes from the left,
 # an animation of one frame for each quarter.
 
-size = 12 12
+size = 7 7
 
 palette {
 	. = clear
@@ -10,18 +10,13 @@ palette {
 }
 
 base {
-	row = ............
-	row = ....tttt....
-	row = ...tttttt...
-	row = ..tttttttt..
-	row = .tttttttttt.
-	row = .tttttttttt.
-	row = .tttttttttt.
-	row = .tttttttttt.
-	row = ..tttttttt..
-	row = ...tttttt...
-	row = ....tttt....
-	row = ............
+	row = ..ttt..
+	row = .ttttt.
+	row = ttttttt
+	row = ttttttt
+	row = ttttttt
+	row = .ttttt.
+	row = ..ttt..
 }
 
 anim {
@@ -30,18 +25,13 @@ anim {
 
 frame {
 	ms = 1000
-	row = ............
-	row = ....tddd....
-	row = ...tddddd...
-	row = ..ttdddddd..
-	row = .ttdddddddd.
-	row = .ttdddddddd.
-	row = .ttdddddddd.
-	row = .ttdddddddd.
-	row = ..ttdddddd..
-	row = ...tddddd...
-	row = ....tddd....
-	row = ............
+	row = ..tdd..
+	row = .tdddd.
+	row = ttddddd
+	row = ttddddd
+	row = ttddddd
+	row = .tdddd.
+	row = ..tdd..
 }
 
 anim {
@@ -50,18 +40,13 @@ anim {
 
 frame {
 	ms = 1000
-	row = ............
-	row = ....ttdd....
-	row = ...tttddd...
-	row = ..ttttdddd..
-	row = .tttttddddd.
-	row = .tttttddddd.
-	row = .tttttddddd.
-	row = .tttttddddd.
-	row = ..ttttdddd..
-	row = ...tttddd...
-	row = ....ttdd....
-	row = ............
+	row = ..ttd..
+	row = .ttddd.
+	row = ttttddd
+	row = ttttddd
+	row = ttttddd
+	row = .ttddd.
+	row = ..ttd..
 }
 
 anim {
@@ -70,18 +55,13 @@ anim {
 
 frame {
 	ms = 1000
-	row = ............
-	row = ....tttd....
-	row = ...ttttdd...
-	row = ..ttttttdd..
-	row = .tttttttddd.
-	row = .tttttttddd.
-	row = .tttttttddd.
-	row = .tttttttddd.
-	row = ..ttttttdd..
-	row = ...ttttdd...
-	row = ....tttd....
-	row = ............
+	row = ..ttd..
+	row = .ttttd.
+	row = tttttdd
+	row = tttttdd
+	row = tttttdd
+	row = .ttttd.
+	row = ..ttd..
 }
 
 anim {
@@ -90,16 +70,11 @@ anim {
 
 frame {
 	ms = 1000
-	row = ............
-	row = ....tttt....
-	row = ...tttttt...
-	row = ..tttttttt..
-	row = .tttttttttt.
-	row = .tttttttttt.
-	row = .tttttttttt.
-	row = .tttttttttt.
-	row = ..tttttttt..
-	row = ...tttttt...
-	row = ....tttt....
-	row = ............
+	row = ..ttt..
+	row = .ttttt.
+	row = ttttttt
+	row = ttttttt
+	row = ttttttt
+	row = .ttttt.
+	row = ..ttt..
 }

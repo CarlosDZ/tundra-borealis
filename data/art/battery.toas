@@ -1,7 +1,7 @@
 # The battery of the header (DR-181): an animation of one frame for each
 # state, so that showing one never wakes borealis up.
 
-size = 12 12
+size = 15 7
 
 palette {
 	. = clear
@@ -12,18 +12,13 @@ palette {
 }
 
 base {
-	row = ............
-	row = ............
-	row = oooooooooo..
-	row = o........o..
-	row = o.gggggg.oo.
-	row = o.gggggg.oo.
-	row = o.gggggg.oo.
-	row = o.gggggg.oo.
-	row = o........o..
-	row = oooooooooo..
-	row = ............
-	row = ............
+	row = oooooooooooooo.
+	row = o............o.
+	row = o.gggggggggg.oo
+	row = o.gggggggggg.oo
+	row = o.gggggggggg.oo
+	row = o............o.
+	row = oooooooooooooo.
 }
 
 anim {
@@ -32,18 +27,13 @@ anim {
 
 frame {
 	ms = 1000
-	row = ............
-	row = ............
-	row = oooooooooo..
-	row = o........o..
-	row = o.gggggg.oo.
-	row = o.gggggg.oo.
-	row = o.gggggg.oo.
-	row = o.gggggg.oo.
-	row = o........o..
-	row = oooooooooo..
-	row = ............
-	row = ............
+	row = oooooooooooooo.
+	row = o............o.
+	row = o.gggggggggg.oo
+	row = o.gggggggggg.oo
+	row = o.gggggggggg.oo
+	row = o............o.
+	row = oooooooooooooo.
 }
 
 anim {
@@ -52,18 +42,13 @@ anim {
 
 frame {
 	ms = 1000
-	row = ............
-	row = ............
-	row = oooooooooo..
-	row = o........o..
-	row = o.gggg...oo.
-	row = o.gggg...oo.
-	row = o.gggg...oo.
-	row = o.gggg...oo.
-	row = o........o..
-	row = oooooooooo..
-	row = ............
-	row = ............
+	row = oooooooooooooo.
+	row = o............o.
+	row = o.ggggggg....oo
+	row = o.ggggggg....oo
+	row = o.ggggggg....oo
+	row = o............o.
+	row = oooooooooooooo.
 }
 
 anim {
@@ -72,18 +57,13 @@ anim {
 
 frame {
 	ms = 1000
-	row = ............
-	row = ............
-	row = oooooooooo..
-	row = o........o..
-	row = o.www....oo.
-	row = o.www....oo.
-	row = o.www....oo.
-	row = o.www....oo.
-	row = o........o..
-	row = oooooooooo..
-	row = ............
-	row = ............
+	row = oooooooooooooo.
+	row = o............o.
+	row = o.wwwww......oo
+	row = o.wwwww......oo
+	row = o.wwwww......oo
+	row = o............o.
+	row = oooooooooooooo.
 }
 
 anim {
@@ -92,18 +72,13 @@ anim {
 
 frame {
 	ms = 1000
-	row = ............
-	row = ............
-	row = oooooooooo..
-	row = o........o..
-	row = o.ww.....oo.
-	row = o.ww.....oo.
-	row = o.ww.....oo.
-	row = o.ww.....oo.
-	row = o........o..
-	row = oooooooooo..
-	row = ............
-	row = ............
+	row = oooooooooooooo.
+	row = o............o.
+	row = o.www........oo
+	row = o.www........oo
+	row = o.www........oo
+	row = o............o.
+	row = oooooooooooooo.
 }
 
 anim {
@@ -112,18 +87,13 @@ anim {
 
 frame {
 	ms = 1000
-	row = ............
-	row = ............
-	row = rrrrrrrrrr..
-	row = r........r..
-	row = r.r......rr.
-	row = r.r......rr.
-	row = r.r......rr.
-	row = r.r......rr.
-	row = r........r..
-	row = rrrrrrrrrr..
-	row = ............
-	row = ............
+	row = rrrrrrrrrrrrrr.
+	row = r............r.
+	row = r.r..........rr
+	row = r.r..........rr
+	row = r.r..........rr
+	row = r............r.
+	row = rrrrrrrrrrrrrr.
 }
 
 anim {
@@ -132,16 +102,11 @@ anim {
 
 frame {
 	ms = 1000
-	row = ............
-	row = ............
-	row = oooooooooo..
-	row = o....gg..o..
-	row = o...gg...oo.
-	row = o..ggggg.oo.
-	row = o...ggg..oo.
-	row = o..gg....oo.
-	row = o..g.....o..
-	row = oooooooooo..
-	row = ............
-	row = ............
+	row = oooooooooooooo.
+	row = o......gg....o.
+	row = o.....gg.....oo
+	row = o...gggggg...oo
+	row = o.....gg.....oo
+	row = o....gg......o.
+	row = oooooooooooooo.
 }

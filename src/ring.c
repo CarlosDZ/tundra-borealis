@@ -34,6 +34,7 @@ struct part {
 };
 
 struct ring {
+	struct wl_list link;
 	struct part part[RING_PARTS];
 	int ow, oh, radius, x, y, cx, cy, shown, focused;
 	struct anim intensity;
@@ -45,7 +46,7 @@ static uint64_t now_ms(void) {
 	return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
 }
 
-struct ring *ring_new(struct wlr_scene_tree *tree) {
+struct ring *ring_new(struct server *s, struct wlr_scene_tree *tree) {
 	struct ring *r = calloc(1, sizeof(*r));
 	if (!r)
 		return NULL;
@@ -58,6 +59,7 @@ struct ring *ring_new(struct wlr_scene_tree *tree) {
 		wlr_scene_node_set_enabled(&r->part[i].node->node, false);
 	}
 	anim_set(&r->intensity, 0);
+	wl_list_insert(s->rings.prev, &r->link);
 	return r;
 }
 
@@ -77,6 +79,7 @@ void ring_free(struct ring *r) {
 		pixbuf_drop(r->part[i].buf[0]);
 		pixbuf_drop(r->part[i].buf[1]);
 	}
+	wl_list_remove(&r->link);
 	free(r);
 }
 
@@ -159,13 +162,13 @@ static void paint(struct server *s, struct ring *r, uint64_t now) {
 }
 
 static int paint_all(struct server *s, uint64_t now) {
-	struct window *w;
+	struct ring *r;
 	int busy = 0;
-	wl_list_for_each(w, &s->windows, link) {
-		if (!w->ring || !w->ring->shown)
+	wl_list_for_each(r, &s->rings, link) {
+		if (!r->shown)
 			continue;
-		paint(s, w->ring, now);
-		busy |= anim_running(&w->ring->intensity, now);
+		paint(s, r, now);
+		busy |= anim_running(&r->intensity, now);
 	}
 	return busy;
 }
@@ -230,13 +233,13 @@ static uint32_t color_of(struct server *s, const char *name) {
 
 void rings_theme(struct server *s) {
 	uint32_t stops[WHEEL_COLORS];
-	struct window *w;
+	struct ring *r;
 	uint64_t now = now_ms();
-	wl_list_for_each(w, &s->windows, link) {
-		if (w->ring && w->ring->shown)
-			anim_to(&w->ring->intensity,
-			        w->ring->focused ? s->wheel.focused : s->wheel.unfocused,
-			        now, RING_FOCUS_MS);
+	wl_list_for_each(r, &s->rings, link) {
+		if (r->shown)
+			anim_to(&r->intensity,
+			        r->focused ? s->wheel.focused : s->wheel.unfocused, now,
+			        RING_FOCUS_MS);
 	}
 	for (int i = 0; i < s->wheel.ncolors; i++)
 		stops[i] = color_of(s, s->wheel.colors[i]);
@@ -328,22 +331,27 @@ void rings_finish(struct server *s) {
 void ring_place(struct server *s, struct ring *r, int focused, int x, int y,
                 int ow, int oh, int radius, int index) {
 	struct wlr_box box;
+	outputs_canvas_box(s, index, &box);
+	ring_put(s, r, focused, x, y, ow, oh, radius, box.width / 2,
+	         box.height / 2);
+}
+
+void ring_put(struct server *s, struct ring *r, int focused, int x, int y,
+              int ow, int oh, int radius, int cx, int cy) {
 	if (!r)
 		return;
 	uint64_t now = now_ms();
-	outputs_canvas_box(s, index, &box);
 	if (ow < 2 * radius || oh < 2 * radius)
 		radius = 0;
 	int moved = !r->shown || r->ow != ow || r->oh != oh || r->x != x ||
-	            r->y != y || r->radius != radius || r->cx != box.width / 2 ||
-	            r->cy != box.height / 2;
+	            r->y != y || r->radius != radius || r->cx != cx || r->cy != cy;
 	r->ow = ow;
 	r->oh = oh;
 	r->x = x;
 	r->y = y;
 	r->radius = radius;
-	r->cx = box.width / 2;
-	r->cy = box.height / 2;
+	r->cx = cx;
+	r->cy = cy;
 	if (moved)
 		layout(r);
 	int pct = focused ? s->wheel.focused : s->wheel.unfocused;

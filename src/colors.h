@@ -7,7 +7,7 @@ struct tdraw_theme;
 
 struct colors {
 	uint32_t background, surface, text, dim, border, focus, accent, alert, warn,
-	    ok, fallen;
+	    ok, fallen, place;
 };
 
 void colors_load(struct colors *c, const struct tdraw_theme *t);

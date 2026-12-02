@@ -23,6 +23,7 @@ void colors_load(struct colors *c, const struct tdraw_theme *t) {
 	c->warn = look(t, "warn", 0xffd2a408);
 	c->ok = look(t, "ok", 0xff65c55b);
 	c->fallen = look(t, "fallen", 0xff4d2623);
+	c->place = look(t, "place", 0xffb07fdb);
 }
 
 void colors_rgba(uint32_t argb, float out[4]) {

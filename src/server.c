@@ -243,6 +243,7 @@ int server_run(char **entry) {
 	wl_list_init(&s.new_decoration.link);
 	wl_list_init(&s.keyboards);
 	wl_list_init(&s.headers);
+	wl_list_init(&s.rings);
 	s.minute_fd = -1;
 	s.status.uevent_fd = -1;
 	wl_list_init(&s.entry_gone.link);

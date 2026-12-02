@@ -78,6 +78,7 @@ struct server {
 
 	struct tdraw_theme *theme;
 	struct colors colors;
+	struct wl_list rings;
 	struct wheel_conf wheel;
 	uint32_t wheel_lut[WHEEL_LUT];
 	double wheel_rot;

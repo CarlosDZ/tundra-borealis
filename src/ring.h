@@ -12,10 +12,12 @@ void rings_finish(struct server *s);
 void rings_input(struct server *s);
 void rings_theme(struct server *s);
 
-struct ring *ring_new(struct wlr_scene_tree *tree);
+struct ring *ring_new(struct server *s, struct wlr_scene_tree *tree);
 void ring_free(struct ring *r);
 void ring_place(struct server *s, struct ring *r, int focused, int x, int y,
                 int ow, int oh, int radius, int index);
+void ring_put(struct server *s, struct ring *r, int focused, int x, int y,
+              int ow, int oh, int radius, int cx, int cy);
 void ring_hide(struct ring *r);
 
 int ring_shown(const struct ring *r);

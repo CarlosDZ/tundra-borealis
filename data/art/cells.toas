@@ -1,0 +1,58 @@
+# The cells of the place in the header (DR-277): the canvas shown, those
+# with windows, and the empty ones.
+
+size = 5 5
+
+palette {
+	. = clear
+	p = place b07fdb
+	u = dim 889196
+	e = border 3e494f
+}
+
+base {
+	row = .eee.
+	row = eeeee
+	row = eeeee
+	row = eeeee
+	row = .eee.
+}
+
+anim {
+	name = empty
+}
+
+frame {
+	ms = 1000
+	row = .eee.
+	row = eeeee
+	row = eeeee
+	row = eeeee
+	row = .eee.
+}
+
+anim {
+	name = used
+}
+
+frame {
+	ms = 1000
+	row = .uuu.
+	row = uuuuu
+	row = uuuuu
+	row = uuuuu
+	row = .uuu.
+}
+
+anim {
+	name = current
+}
+
+frame {
+	ms = 1000
+	row = .ppp.
+	row = ppppp
+	row = ppppp
+	row = ppppp
+	row = .ppp.
+}

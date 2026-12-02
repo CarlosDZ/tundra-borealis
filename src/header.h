@@ -21,8 +21,11 @@ void header_refresh(struct server *s);
 
 #ifdef TUNDRA_BOREALIS_TEST
 struct header_info {
-	int x, y, w, h, line, shown;
+	int x, y, w, h, line, shown, n, net_x;
+	int icon_x[2], num_x[2];
+	unsigned int cells;
 	const char *font, *place, *clock;
+	const struct ring *ring;
 };
 
 void header_info(const struct header *h, struct header_info *i);

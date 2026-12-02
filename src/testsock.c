@@ -102,8 +102,25 @@ static void show_header(struct server *s, FILE *f, const char *role,
 	if (!h)
 		return;
 	header_info(h, &i);
-	fprintf(f, "header %s %d %d %d %d %d %d %s\t%s\t%s\n", role, i.x, i.y, i.w,
-	        i.h, i.line, i.shown, i.font, i.place, i.clock);
+	fprintf(f, "header %s %d %d %d %d %d %d %s\t%s\t%s\t%x\n", role, i.x, i.y,
+	        i.w, i.h, i.line, i.shown, i.font, i.place, i.clock, i.cells);
+}
+
+static void show_nums(struct server *s, FILE *f) {
+	struct header *h = outputs_header(s, outputs_main(s));
+	const struct status *st = &s->status;
+	struct header_info i;
+	uint64_t now = status_now();
+	if (!h)
+		return;
+	header_info(h, &i);
+	fprintf(f, "nums battery %d %d brightness %d %d icons", st->num[0].value,
+	        (int)(head_num_at(&st->num[0], now) * 100 + 0.5), st->num[1].value,
+	        (int)(head_num_at(&st->num[1], now) * 100 + 0.5));
+	for (int k = 0; k < i.n; k++)
+		fprintf(f, " %d", i.icon_x[k]);
+	fprintf(f, " net %d ring %d %d\n", i.net_x, ring_shown(i.ring),
+	        ring_intensity(i.ring, now));
 }
 
 static void show_colors(struct server *s, FILE *f) {
@@ -443,6 +460,10 @@ static int run(struct server *s, const char *line, FILE *f) {
 	}
 	if (strcmp(line, "fills") == 0) {
 		list_fills(s, f);
+		return 0;
+	}
+	if (strcmp(line, "nums") == 0) {
+		show_nums(s, f);
 		return 0;
 	}
 	if (strcmp(line, "status") == 0) {

@@ -13,56 +13,128 @@
 #include "pixbuf.h"
 #include "ring.h"
 #include "server.h"
+#include "wheel.h"
 
 struct header {
 	struct wl_list link;
 	struct server *server;
+	struct wlr_scene_tree *tree;
 	struct wlr_scene_buffer *node;
+	struct ring *ring;
 	struct pixbuf *buf[2];
 	int on;
 	struct tdraw_font *font;
 	const char *use;
-	int x, y, w, screen_h, line, height, screen, shown;
+	int x, y, w, screen_h, line, ow, oh, screen, shown, ink_top, ink_h;
 	int stale;
 	char place[HEAD_TEXT], clock[HEAD_TEXT];
-	uint32_t surface, accent, text;
-	int battery, brightness;
-	unsigned int drawn;
+	uint32_t surface, accent, text, dim, focus;
+	unsigned int cells, drawn;
+	struct head_layout l;
+	int n;
 };
 
-static int paint_status(struct header *h, struct tdraw_canvas *c) {
-	struct server *s = h->server;
-	const struct status *st = &s->status;
-	struct tdraw_art *art[2];
-	char num[2][16];
-	int value[2] = {st->power.battery, st->power.brightness}, n = 0;
-	int scale[2], aw[2], ah[2], iw[2], nw[2], ix[2], nx[2];
-	struct tdraw_art *all[2] = {st->battery.art, st->brightness.art};
-	for (int i = 0; i < 2; i++) {
+struct ind {
+	struct tdraw_art *art;
+	int value, scale, w, h, num;
+};
+
+static const struct glyphs *pixel_font(const struct header *h) {
+	const struct glyphs *g = &h->server->status.glyphs;
+	return g->mask ? g : NULL;
+}
+
+static int text_k(const struct header *h) {
+	const struct glyphs *g = pixel_font(h);
+	return g ? head_fit(h->line, g->h) : 1;
+}
+
+static int text_w(struct header *h, const char *t, size_t n) {
+	const struct glyphs *g = pixel_font(h);
+	if (g)
+		return glyphs_width(g, n, text_k(h));
+	int w = h->font ? tdraw_text_width(h->font, t, n) : 0;
+	return w > 0 ? w : 0;
+}
+
+static void text(struct header *h, struct tdraw_canvas *c, int x, int y,
+                 const char *t, size_t n, uint32_t color) {
+	const struct glyphs *g = pixel_font(h);
+	if (g)
+		glyphs_draw(g, c, x, y, text_k(h), t, n, color);
+	else if (h->font)
+		tdraw_text(c, h->font, x, y, t, n, color);
+}
+
+static int indicators(struct header *h, struct ind *ind) {
+	const struct status *st = &h->server->status;
+	struct tdraw_art *art[HEAD_IND] = {st->battery.art, st->brightness.art};
+	int value[HEAD_IND] = {st->power.battery, st->power.brightness}, n = 0;
+	for (int i = 0; i < HEAD_IND; i++) {
 		if (value[i] < 0)
 			continue;
-		art[n] = all[i];
-		aw[n] = ah[n] = 0;
-		if (art[n])
-			tdraw_art_size(art[n], &aw[n], &ah[n]);
-		scale[n] = head_icon_scale(h->line, ah[n]);
-		iw[n] = art[n] ? aw[n] * scale[n] : h->line;
-		snprintf(num[n], sizeof(num[n]), "%d %%", value[i]);
-		nw[n] = h->font ? tdraw_text_width(h->font, num[n], strlen(num[n])) : 0;
-		if (nw[n] < 0)
-			nw[n] = 0;
-		n++;
+		struct ind *d = &ind[n++];
+		d->art = art[i];
+		d->value = value[i];
+		d->num = i;
+		d->w = d->h = 0;
+		if (d->art)
+			tdraw_art_size(d->art, &d->w, &d->h);
+		d->scale = head_fit(h->line, d->h);
 	}
-	head_indicators(h->w, h->line, n, iw, nw, ix, nx);
+	return n;
+}
+
+static unsigned int occupied(const struct server *s, int index) {
+	if (s->desk.canvas[index].n > 0 || s->desk.fullscreen[index])
+		return 1;
+	for (int k = 0; k < FIXED_MAX; k++)
+		if (s->desk.pinned[index][k])
+			return 1;
+	return 0;
+}
+
+static unsigned int cells_of(const struct server *s, struct grid_pos shown) {
+	unsigned int bits = 0;
+	for (int i = 0; i < HEAD_CELLS; i++)
+		bits |= occupied(s, desk_index((struct grid_pos){i + 1, shown.d})) << i;
+	return bits;
+}
+
+static void paint_cells(struct header *h, struct tdraw_canvas *c,
+                        struct grid_pos shown, unsigned int bits) {
+	struct tdraw_art *a = h->server->status.cells.art;
+	const struct head_layout *l = &h->l;
+	int k = l->cell_k;
+	for (int i = 0; a && i < HEAD_CELLS; i++) {
+		const char *state = i + 1 == shown.h ? "current"
+		                    : bits >> i & 1  ? "used"
+		                                     : "empty";
+		if (tdraw_art_play(a, state, 0) < 0)
+			continue;
+		tdraw_art_advance(a, 0, NULL);
+		tdraw_art(c, a, l->cell_x + i * (l->cell + l->cell_gap), l->cell_y, k,
+		          0);
+	}
+}
+
+static void paint_nums(struct header *h, struct tdraw_canvas *c,
+                       const struct ind *ind, int n, uint64_t now) {
+	const struct status *st = &h->server->status;
+	tdraw_clip(c, HEAD_BORDER, HEAD_BORDER, h->ow - 2 * HEAD_BORDER,
+	           h->oh - 2 * HEAD_BORDER);
 	for (int i = 0; i < n; i++) {
-		if (art[i])
-			tdraw_art(c, art[i], ix[i], (h->height - ah[i] * scale[i]) / 2,
-			          scale[i], 0);
-		if (h->font)
-			tdraw_text(c, h->font, nx[i], head_pad(h->line), num[i],
-			           strlen(num[i]), s->colors.text);
+		const struct head_num *m = &st->num[ind[i].num];
+		double at = head_num_at(m, now);
+		char t[16];
+		if (at <= 0)
+			continue;
+		int y = h->l.y - (int)((1 - at) * (h->l.y + h->line) + 0.5);
+		snprintf(t, sizeof(t), "%d %%", m->value);
+		text(h, c, h->l.num_x[i] + h->l.num_w - text_w(h, t, strlen(t)), y, t,
+		     strlen(t), h->server->colors.text);
 	}
-	return n ? ix[0] : h->w - h->line / 2;
+	tdraw_unclip(c);
 }
 
 static void paint_lid(struct header *h, struct tdraw_canvas *c, int left,
@@ -72,40 +144,71 @@ static void paint_lid(struct header *h, struct tdraw_canvas *c, int left,
 	if (!a)
 		return;
 	tdraw_art_size(a, &aw, &ah);
-	scale = head_icon_scale(h->line, ah);
+	scale = head_fit(h->line, ah);
 	x = head_between(left, right, aw * scale);
 	if (x >= 0)
-		tdraw_art(c, a, x, (h->height - ah * scale) / 2, scale, 0);
+		tdraw_art(c, a, x, (h->oh - ah * scale) / 2, scale, 0);
 }
 
-static void paint(struct header *h, const char *place) {
+static void paint(struct header *h, const char *place, struct grid_pos shown,
+                  unsigned int bits) {
 	struct server *s = h->server;
 	const struct colors *c = &s->colors;
-	struct pixbuf *b = pixbuf_spare(h->buf, &h->on, h->w, h->height);
+	struct pixbuf *b = pixbuf_spare(h->buf, &h->on, h->ow, h->oh);
 	if (!b)
 		return;
-	int clock_end = h->w / 2;
-	tdraw_fill(b->canvas, 0, 0, h->w, h->height, c->surface);
-	if (h->font) {
-		size_t pl = strlen(place), cl = strlen(s->clock);
-		int pw = tdraw_text_width(h->font, place, pl);
-		int cw = tdraw_text_width(h->font, s->clock, cl);
-		struct head_layout l;
-		head_layout(h->w, h->line, pw > 0 ? pw : 0, cw > 0 ? cw : 0, &l);
-		tdraw_text(b->canvas, h->font, l.place_x, l.y, place, pl, c->accent);
-		tdraw_text(b->canvas, h->font, l.clock_x, l.y, s->clock, cl, c->text);
-		clock_end = l.clock_x + (cw > 0 ? cw : 0);
-	}
-	paint_lid(h, b->canvas, clock_end, paint_status(h, b->canvas));
+	uint64_t now = status_now();
+	struct ind ind[HEAD_IND];
+	int n = indicators(h, ind);
+	size_t pl = strlen(place), dl = head_date_len(s->clock);
+	const char *time = head_time(s->clock);
+	const struct glyphs *g = pixel_font(h);
+	int cw = 0, ch = 0;
+	if (s->status.cells.art)
+		tdraw_art_size(s->status.cells.art, &cw, &ch);
+	int ck = head_fit(h->line, ch);
+	struct head_widths in = {
+	    .ink_top = g ? 0 : h->ink_top,
+	    .ink_h = g ? g->h * text_k(h) : h->ink_h,
+	    .cell = ch * ck,
+	    .cell_gap = 2 * ck,
+	    .cell_after = 2 * ck,
+	    .place = text_w(h, place, pl),
+	    .date = text_w(h, s->clock, dl),
+	    .gap = dl ? text_w(h, "  ", 2) : 0,
+	    .time = text_w(h, time, strlen(time)),
+	    .num = text_w(h, "100 %", 5),
+	    .net = h->line,
+	    .n = n,
+	};
+	for (int i = 0; i < n; i++)
+		in.icon[i] = ind[i].art ? ind[i].w * ind[i].scale : h->line;
+	head_layout(h->ow, h->line, &in, &h->l);
+	h->l.cell_k = ck;
+	tdraw_fill(b->canvas, 0, 0, h->ow, h->oh, c->surface);
+	text(h, b->canvas, h->l.place_x, h->l.y, place, pl, c->accent);
+	text(h, b->canvas, h->l.date_x, h->l.y, s->clock, dl, c->dim);
+	text(h, b->canvas, h->l.time_x, h->l.y, time, strlen(time), c->text);
+	paint_cells(h, b->canvas, shown, bits);
+	for (int i = 0; i < n; i++)
+		if (ind[i].art)
+			tdraw_art(b->canvas, ind[i].art, h->l.icon_x[i],
+			          (h->oh - ind[i].h * ind[i].scale) / 2, ind[i].scale, 0);
+	paint_nums(h, b->canvas, ind, n, now);
+	paint_lid(h, b->canvas, h->l.clock_end, h->l.net_x);
 	wlr_scene_buffer_set_buffer(h->node, &b->base);
+	ring_put(s, h->ring, 0, h->x + HEAD_SIDE, h->y + HEAD_TOP, h->ow, h->oh,
+	         HEAD_RADIUS, h->x + h->w / 2, h->y + h->screen_h / 2);
 	snprintf(h->place, sizeof(h->place), "%s", place);
 	snprintf(h->clock, sizeof(h->clock), "%s", s->clock);
 	h->surface = c->surface;
 	h->accent = c->accent;
 	h->text = c->text;
-	h->battery = s->status.power.battery;
-	h->brightness = s->status.power.brightness;
+	h->dim = c->dim;
+	h->focus = c->place;
+	h->cells = bits | (unsigned int)shown.h << HEAD_CELLS;
 	h->drawn = s->status.drawn;
+	h->n = n;
 	h->stale = 0;
 }
 
@@ -113,16 +216,18 @@ void header_refresh(struct server *s) {
 	struct header *h;
 	wl_list_for_each(h, &s->headers, link) {
 		char place[HEAD_TEXT];
-		if (!h->shown || h->w < 1)
+		if (!h->shown || h->ow < 1)
 			continue;
-		head_place(grid_shown(&s->desk.grid, h->screen), place);
+		struct grid_pos shown = grid_shown(&s->desk.grid, h->screen);
+		unsigned int bits = cells_of(s, shown);
+		head_place(shown, place);
 		if (h->stale || strcmp(place, h->place) || strcmp(s->clock, h->clock) ||
 		    h->surface != s->colors.surface || h->accent != s->colors.accent ||
-		    h->text != s->colors.text ||
-		    h->battery != s->status.power.battery ||
-		    h->brightness != s->status.power.brightness ||
+		    h->text != s->colors.text || h->dim != s->colors.dim ||
+		    h->focus != s->colors.place ||
+		    h->cells != (bits | (unsigned int)shown.h << HEAD_CELLS) ||
 		    h->drawn != s->status.drawn)
-			paint(h, place);
+			paint(h, place, shown, bits);
 	}
 }
 
@@ -130,8 +235,12 @@ struct header *header_create(struct server *s) {
 	struct header *h = calloc(1, sizeof(*h));
 	if (!h)
 		return NULL;
-	h->node = wlr_scene_buffer_create(s->header_tree, NULL);
-	if (!h->node) {
+	h->tree = wlr_scene_tree_create(s->header_tree);
+	h->node = h->tree ? wlr_scene_buffer_create(h->tree, NULL) : NULL;
+	h->ring = h->node ? ring_new(s, h->tree) : NULL;
+	if (!h->ring) {
+		if (h->tree)
+			wlr_scene_node_destroy(&h->tree->node);
 		free(h);
 		return NULL;
 	}
@@ -148,11 +257,41 @@ void header_destroy(struct header *h, int scene_gone) {
 		return;
 	wl_list_remove(&h->link);
 	if (!scene_gone)
-		wlr_scene_node_destroy(&h->node->node);
+		wlr_scene_node_destroy(&h->tree->node);
+	ring_free(h->ring);
 	pixbuf_drop(h->buf[0]);
 	pixbuf_drop(h->buf[1]);
 	tdraw_font_free(h->font);
 	free(h);
+}
+
+static void measure_ink(struct header *h) {
+	static const char sample[] = "P0123456789";
+	int w = h->font ? tdraw_text_width(h->font, sample, sizeof(sample) - 1) : 0;
+	int ht = 3 * h->line;
+	h->ink_top = h->ink_h = 0;
+	if (w < 1)
+		return;
+	uint32_t *px = calloc((size_t)w * (size_t)ht, sizeof(*px));
+	struct tdraw_canvas *c = px ? tdraw_canvas_new(px, w, ht, w * 4) : NULL;
+	int top = -1, bottom = -1;
+	if (c && tdraw_text(c, h->font, 0, h->line, sample, sizeof(sample) - 1,
+	                    0xffffffffu) == 0) {
+		for (int y = 0; y < ht; y++)
+			for (int x = 0; x < w; x++)
+				if (px[(size_t)y * (size_t)w + (size_t)x] >> 24 > 0x80) {
+					if (top < 0)
+						top = y;
+					bottom = y;
+					break;
+				}
+	}
+	if (top >= 0) {
+		h->ink_top = top - h->line;
+		h->ink_h = bottom - top + 1;
+	}
+	tdraw_canvas_free(c);
+	free(px);
 }
 
 static void set_line(struct header *h, int screen_h) {
@@ -181,7 +320,8 @@ static void set_line(struct header *h, int screen_h) {
 	h->use = use;
 	h->screen_h = screen_h;
 	h->line = line;
-	h->height = head_height(line);
+	h->oh = head_outer(line);
+	measure_ink(h);
 }
 
 void header_place(struct header *h, int x, int y, int w, int screen_h,
@@ -193,9 +333,10 @@ void header_place(struct header *h, int x, int y, int w, int screen_h,
 	h->x = x;
 	h->y = y;
 	h->w = w;
+	h->ow = w - 2 * HEAD_SIDE > 0 ? w - 2 * HEAD_SIDE : 0;
 	h->screen = screen;
 	h->stale = 1;
-	wlr_scene_node_set_position(&h->node->node, x, y);
+	wlr_scene_node_set_position(&h->tree->node, x + HEAD_SIDE, y + HEAD_TOP);
 }
 
 void header_show(struct header *h, int shown) {
@@ -203,10 +344,14 @@ void header_show(struct header *h, int shown) {
 		return;
 	h->shown = shown;
 	h->stale = 1;
-	wlr_scene_node_set_enabled(&h->node->node, shown);
+	wlr_scene_node_set_enabled(&h->tree->node, shown);
+	if (!shown)
+		ring_hide(h->ring);
 }
 
-int header_height(const struct header *h) { return h ? h->height : 0; }
+int header_height(const struct header *h) {
+	return h ? head_space(h->line) : 0;
+}
 
 static void tick(struct server *s) {
 	time_t now = time(NULL);
@@ -306,15 +451,23 @@ void header_finish(struct server *s) {
 
 #ifdef TUNDRA_BOREALIS_TEST
 void header_info(const struct header *h, struct header_info *i) {
-	i->x = h->x;
-	i->y = h->y;
-	i->w = h->w;
-	i->h = h->height;
+	i->x = h->x + HEAD_SIDE;
+	i->y = h->y + HEAD_TOP;
+	i->w = h->ow;
+	i->h = h->oh;
 	i->line = h->line;
 	i->shown = h->shown;
-	i->font = h->font ? h->use : "-";
+	i->font = pixel_font(h) ? "font" : h->font ? h->use : "-";
 	i->place = h->place;
 	i->clock = h->clock;
+	i->cells = h->cells;
+	i->n = h->n;
+	for (int k = 0; k < h->n && k < HEAD_IND; k++) {
+		i->icon_x[k] = h->l.icon_x[k];
+		i->num_x[k] = h->l.num_x[k];
+	}
+	i->net_x = h->l.net_x;
+	i->ring = h->ring;
 }
 
 uint32_t header_pixel(const struct header *h, int x, int y) {

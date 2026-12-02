@@ -379,7 +379,7 @@ static void new_toplevel(struct wl_listener *listener, void *data) {
 	colors_rgba(s->colors.border, border);
 	w->border = wlr_scene_rect_create(w->tree, 0, 0, border);
 	w->surface = wlr_scene_xdg_surface_create(w->tree, t->base);
-	w->ring = ring_new(w->tree);
+	w->ring = ring_new(s, w->tree);
 	w->popups = wlr_scene_tree_create(w->tree);
 	if (!w->border || !w->surface || !w->popups || !w->ring) {
 		wlr_scene_node_destroy(&w->tree->node);
