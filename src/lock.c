@@ -9,6 +9,7 @@
 #include <wlr/types/wlr_session_lock_v1.h>
 
 #include "colors.h"
+#include "flare.h"
 #include "input.h"
 #include "lock.h"
 #include "server.h"
@@ -148,6 +149,7 @@ static void unlock(struct wl_listener *l, void *data) {
 	(void)data;
 	drop_lock(s);
 	s->locked = 0;
+	flare_locked(s, 0);
 	lock_cover(s);
 	input_focus(s, 0);
 }
@@ -170,6 +172,7 @@ static void new_lock(struct wl_listener *l, void *data) {
 	}
 	s->lock = lock;
 	s->locked = 1;
+	flare_locked(s, 1);
 	s->lock_unlock.notify = unlock;
 	wl_signal_add(&lock->events.unlock, &s->lock_unlock);
 	s->lock_destroy.notify = lock_gone;

@@ -6,6 +6,7 @@
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_scene.h>
 
+#include "flare.h"
 #include "header.h"
 #include "lock.h"
 #include "outputs.h"
@@ -204,6 +205,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct output *o = wl_container_of(listener, o, destroy);
 	struct server *s = o->server;
+	flare_output_gone(s, o->wlr_output);
 	wl_list_remove(&o->frame.link);
 	wl_list_remove(&o->request_state.link);
 	wl_list_remove(&o->destroy.link);

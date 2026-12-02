@@ -202,6 +202,8 @@ static bool visible(const struct wl_client *client,
 	if (need == FIXED_LOCK &&
 	    (client == s->locker || (s->entry && client == s->entry_client)))
 		return true;
+	if (need == FIXED_OVERLAY && client == s->flare)
+		return true;
 	struct fixed_run *r = clients_run_of(s, (struct wl_client *)client);
 	return r && (s->fixed[r->canvas].p[r->prog].privileges & need) == need;
 }

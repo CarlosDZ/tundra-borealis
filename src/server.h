@@ -17,6 +17,7 @@ struct tdraw_theme;
 struct window;
 
 struct pixbuf;
+struct wlr_layer_shell_v1;
 
 struct server {
 	struct wl_display *display;
@@ -101,6 +102,17 @@ struct server {
 	int lid_mode;
 	int sleep_after_lock, release_after_lock;
 	unsigned int suspends, releases;
+	struct wlr_layer_shell_v1 *layer_shell;
+	struct wl_listener flare_new_layer;
+	struct wlr_scene_tree *flare_tree;
+	struct wl_global *flare_global;
+	struct wl_client *flare;
+	struct wl_listener flare_gone;
+	struct wl_resource *flare_res;
+	struct fixed_deaths flare_deaths;
+	struct wl_event_source *flare_restart;
+	unsigned int flare_runs;
+	struct wl_list flare_overlays;
 };
 
 int server_run(char **entry);

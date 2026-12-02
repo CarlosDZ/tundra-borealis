@@ -17,6 +17,7 @@
 #include <wlr/types/wlr_xcursor_manager.h>
 #include <xkbcommon/xkbcommon.h>
 
+#include "flare.h"
 #include "input.h"
 #include "lock.h"
 #include "outputs.h"
@@ -92,6 +93,16 @@ static void pointer_update(struct server *s, uint32_t time, int follow) {
 void input_focus(struct server *s, int warp) {
 	if (s->locked) {
 		lock_focus(s);
+		return;
+	}
+	struct wlr_surface *notice = flare_keyboard(s);
+	if (notice) {
+		struct wlr_keyboard *kb = wlr_seat_get_keyboard(s->seat);
+		if (kb)
+			wlr_seat_keyboard_notify_enter(s->seat, notice, kb->keycodes,
+			                               kb->num_keycodes, &kb->modifiers);
+		else
+			wlr_seat_keyboard_notify_enter(s->seat, notice, NULL, 0, NULL);
 		return;
 	}
 	unsigned int id = desk_focused(&s->desk);
@@ -204,6 +215,9 @@ static void act(struct server *s, const struct keys_result *r) {
 		return;
 	case KEYS_LID_MODE:
 		sleep_toggle(s);
+		return;
+	case KEYS_ALERT:
+		flare_attend(s);
 		return;
 	default:
 		return;

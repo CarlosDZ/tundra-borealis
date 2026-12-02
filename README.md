@@ -53,6 +53,7 @@ layout:
 | Super + R | Horizontal or vertical for the focused window, while it lives |
 | Super + M | Locks or frees the pointer |
 | Super + Esc | Locks the session |
+| Super + A | Attends the next notice of tundra-flare |
 | Super + S | What closing the lid does: suspend, or go on |
 
 The focus follows the pointer. Three fingers swipe from canvas to canvas: up is
@@ -113,7 +114,14 @@ the inner screen on. A sleep asked from elsewhere waits, with a delay
 inhibitor, until the lock is shown. Without the system bus, the lid is left to
 logind.
 
-Still to come: volume in the header, notices and captures.
+borealis starts `/usr/bin/tundra-flare` with the session, and again if it dies,
+the same three times in 10 s as a fixed program. Only that connection sees
+`zwlr_layer_shell_v1` and `tundra_flare_v1`: it draws above everything, the lock
+included, is told by `tundra_flare_v1` of Super + A and of the lock, and gets
+the keyboard while one of its surfaces asks for it and the session is not
+locked.
+
+Still to come: volume in the header and captures.
 
 ## Configuration
 

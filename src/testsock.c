@@ -20,6 +20,7 @@
 #include <wlr/types/wlr_session_lock_v1.h>
 
 #include "fill.h"
+#include "flare.h"
 #include "header.h"
 #include "input.h"
 #include "lid.h"
@@ -381,6 +382,13 @@ static int run(struct server *s, const char *line, FILE *f) {
 	}
 	if (strcmp(line, "sleep going") == 0 || strcmp(line, "sleep done") == 0) {
 		sleep_prepare(s, line[6] == 'g');
+		return 0;
+	}
+	if (strcmp(line, "flare") == 0) {
+		struct wlr_surface *k = s->seat->keyboard_state.focused_surface;
+		fprintf(f, "flare client=%d bound=%d surfaces=%d keyboard=%d runs=%u\n",
+		        s->flare != NULL, s->flare_res != NULL, flare_surfaces(s),
+		        k != NULL && k == flare_keyboard(s), s->flare_runs);
 		return 0;
 	}
 	if (sscanf(line, "corner %u", &id) == 1) {

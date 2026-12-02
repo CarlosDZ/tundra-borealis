@@ -37,6 +37,14 @@ endif
 ART_DIR = $(PREFIX)/share/tundra/borealis/art
 
 BUILD = build
+WAYLAND_SCANNER ?= wayland-scanner
+SERVER_PROTO = $(BUILD)/protocols
+SERVER_XML = $(wildcard protocols/*.xml)
+SERVER_PROTO_HDRS = $(SERVER_XML:protocols/%.xml=$(SERVER_PROTO)/%-protocol.h)
+SERVER_PROTO_SRCS = $(SERVER_XML:protocols/%.xml=$(SERVER_PROTO)/%-protocol.c) \
+                    $(SERVER_PROTO)/xdg-shell-protocol.c
+SERVER_PROTO_OBJS = $(SERVER_PROTO_SRCS:.c=.o)
+TUNDRA_INC += -I$(SERVER_PROTO)
 SRCS = $(wildcard src/*.c)
 HDRS = $(wildcard src/*.h)
 OBJS = $(SRCS:src/%.c=$(BUILD)/%.o)
@@ -47,8 +55,24 @@ ART = $(patsubst data/art/%.toas,$(BUILD)/art/%.toa,\
 
 all: $(TARGET) $(ART)
 
-$(TARGET): $(OBJS)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJS) $(TUNDRA_LIBS) $(TUNDRA_WL_LIBS)
+$(TARGET): $(OBJS) $(SERVER_PROTO_OBJS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJS) $(SERVER_PROTO_OBJS) $(TUNDRA_LIBS) \
+		$(TUNDRA_WL_LIBS)
+
+$(SERVER_PROTO)/%-protocol.h: protocols/%.xml
+	@mkdir -p $(dir $@)
+	$(WAYLAND_SCANNER) server-header $< $@
+
+$(SERVER_PROTO)/%-protocol.c: protocols/%.xml
+	@mkdir -p $(dir $@)
+	$(WAYLAND_SCANNER) private-code $< $@
+
+$(SERVER_PROTO)/xdg-shell-protocol.c:
+	@mkdir -p $(dir $@)
+	$(WAYLAND_SCANNER) private-code $(XDG_SHELL_XML) $@
+
+$(SERVER_PROTO)/%-protocol.o: $(SERVER_PROTO)/%-protocol.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(TUNDRA_WL_CFLAGS) -c $< -o $@
 
 $(BUILD)/art/%.toa: data/art/%.toas
 	@mkdir -p $(dir $@)
@@ -61,7 +85,7 @@ $(BUILD)/%.o: src/%.c
 
 -include $(DEPS)
 
-$(OBJS): Makefile metapkg
+$(OBJS): Makefile metapkg | $(SERVER_PROTO_HDRS)
 
 clean:
 	rm -rf $(BUILD) $(TARGET)
@@ -73,12 +97,12 @@ TEST_DEFS = -D_GNU_SOURCE -DWLR_USE_UNSTABLE -DTUNDRA_BOREALIS_TEST \
             -DTUNDRA_BOREALIS_VERSION=\"$(VERSION)-test\" \
             -DTUNDRA_BOREALIS_DIR=\"$(TUNDRA_BOREALIS_DIR)\"
 
-$(TEST_BIN): FORCE
+$(TEST_BIN): FORCE $(SERVER_PROTO_HDRS) $(SERVER_PROTO_SRCS)
 	@mkdir -p $(dir $@)
 	$(CC) $(TUNDRA_STD) $(CFLAGS) $(TUNDRA_INC) $(TUNDRA_WL_CFLAGS) $(TEST_DEFS) \
-		-o $@ $(SRCS) $(TUNDRA_LIBS) $(TUNDRA_WL_LIBS) $(TEST_RPATH)
+		-o $@ $(SRCS) $(SERVER_PROTO_SRCS) $(TUNDRA_LIBS) $(TUNDRA_WL_LIBS) \
+		$(TEST_RPATH)
 
-WAYLAND_SCANNER ?= wayland-scanner
 TEST_PROTO = $(TEST_BUILD)/protocols
 XDG_SHELL_XML = $(shell $(PKG_CONFIG) --variable=pkgdatadir wayland-protocols)/stable/xdg-shell/xdg-shell.xml
 TOOL_CFLAGS = $(shell $(PKG_CONFIG) --cflags wayland-client)
@@ -127,6 +151,24 @@ $(TEST_BUILD)/tools/locker: tests/tools/locker.c \
 	@mkdir -p $(dir $@)
 	$(CC) $(TUNDRA_STD) $(CFLAGS) -D_GNU_SOURCE -I$(TEST_PROTO) $(TOOL_CFLAGS) \
 		-o $@ $< $(TEST_PROTO)/ext-session-lock-v1-protocol.c $(TOOL_LIBS)
+
+$(TEST_PROTO)/%-client-protocol.h: protocols/%.xml
+	@mkdir -p $(dir $@)
+	$(WAYLAND_SCANNER) client-header $< $@
+
+$(TEST_PROTO)/%-protocol.c: protocols/%.xml
+	@mkdir -p $(dir $@)
+	$(WAYLAND_SCANNER) private-code $< $@
+
+STUB_PROTOS = tundra-flare-v1 wlr-layer-shell-unstable-v1
+$(TEST_BUILD)/tools/flare-stub: tests/tools/flare-stub.c \
+		$(STUB_PROTOS:%=$(TEST_PROTO)/%-client-protocol.h) \
+		$(STUB_PROTOS:%=$(TEST_PROTO)/%-protocol.c) \
+		$(TEST_PROTO)/xdg-shell-client-protocol.h $(TEST_PROTO)/xdg-shell-protocol.c
+	@mkdir -p $(dir $@)
+	$(CC) $(TUNDRA_STD) $(CFLAGS) -D_GNU_SOURCE -I$(TEST_PROTO) $(TOOL_CFLAGS) \
+		-o $@ $< $(STUB_PROTOS:%=$(TEST_PROTO)/%-protocol.c) \
+		$(TEST_PROTO)/xdg-shell-protocol.c $(TOOL_LIBS)
 
 $(TEST_BUILD)/tools/%: tests/tools/%.c
 	@mkdir -p $(dir $@)

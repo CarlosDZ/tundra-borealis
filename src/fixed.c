@@ -210,6 +210,7 @@ static const struct {
 	unsigned int privilege;
 } gated[] = {
     {"zwlr_layer_shell_v1", FIXED_OVERLAY},
+    {"tundra_flare_v1", FIXED_OVERLAY},
     {"zwlr_screencopy_manager_v1", FIXED_CAPTURE},
     {"ext_image_copy_capture_manager_v1", FIXED_CAPTURE},
     {"ext_output_image_capture_source_manager_v1", FIXED_CAPTURE},

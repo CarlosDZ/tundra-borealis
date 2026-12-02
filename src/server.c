@@ -24,6 +24,7 @@
 
 #include "control.h"
 #include "fill.h"
+#include "flare.h"
 #include "header.h"
 #include "input.h"
 #include "lock.h"
@@ -319,7 +320,7 @@ int server_run(char **entry) {
 		fprintf(stderr, "cannot create the cursor\n");
 		goto out;
 	}
-	if (lock_init(&s) < 0 || sleep_init(&s) < 0)
+	if (lock_init(&s) < 0 || sleep_init(&s) < 0 || flare_init(&s) < 0)
 		goto out;
 	clients_filter_globals(&s);
 	if (!wlr_screencopy_manager_v1_create(s.display)) {
@@ -344,8 +345,10 @@ int server_run(char **entry) {
 		fprintf(stderr, "cannot start %s\n", entry[0]);
 		goto out;
 	}
-	if (!s.entry)
+	if (!s.entry) {
 		clients_start(&s);
+		flare_start(&s);
+	}
 
 	sigterm = wl_event_loop_add_signal(loop, SIGTERM, on_signal, s.display);
 	sigint = wl_event_loop_add_signal(loop, SIGINT, on_signal, s.display);
@@ -364,6 +367,7 @@ out:
 	s.stopping = 1;
 	lock_finish(&s);
 	sleep_finish(&s);
+	flare_finish(&s);
 	xdg_finish(&s);
 	wl_list_remove(&s.entry_gone.link);
 	control_finish();
