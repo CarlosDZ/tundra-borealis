@@ -382,6 +382,8 @@ void header_show(struct header *h, int shown) {
 		ring_hide(h->ring);
 }
 
+int header_line(const struct header *h) { return h ? h->line : 0; }
+
 int header_height(const struct header *h) {
 	return h ? head_space(h->line) : 0;
 }

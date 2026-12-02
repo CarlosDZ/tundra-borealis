@@ -468,6 +468,14 @@ static int run(struct server *s, const char *line, FILE *f) {
 	unsigned int id;
 	double x, y;
 	unsigned int fingers;
+	if (strcmp(line, "cards") == 0) {
+		int x, y, w, h, in, dark;
+		for (int i = 0; flare_card_info(s, i, &x, &y, &w, &h, &in, &dark) == 0;
+		     i++)
+			fprintf(f, "card %d %d %d %d %d %d %d\n", i, x, y, w, h, in, dark);
+		fprintf(f, "cards kb %d\n", s->flare_kb);
+		return 0;
+	}
 	if (strcmp(line, "curtain") == 0) {
 		uint64_t now = views_now();
 		fprintf(f, "curtain %d then %d locked %d shown %d locker %d\n",

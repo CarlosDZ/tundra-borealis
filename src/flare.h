@@ -14,5 +14,7 @@ void flare_output_gone(struct server *s, struct wlr_output *o);
 struct wlr_surface *flare_keyboard(struct server *s);
 int flare_surfaces(struct server *s);
 int flare_at(struct server *s, int *right, int *top);
+int flare_card_info(struct server *s, int i, int *x, int *y, int *w, int *h,
+                    int *intensity, int *dark);
 
 #endif

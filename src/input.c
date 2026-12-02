@@ -105,6 +105,10 @@ void input_focus(struct server *s, int warp) {
 		return;
 	}
 	struct wlr_surface *notice = flare_keyboard(s);
+	if ((notice != NULL) != s->flare_kb) {
+		s->flare_kb = notice != NULL;
+		server_arrange_all(s);
+	}
 	if (notice) {
 		struct wlr_keyboard *kb = wlr_seat_get_keyboard(s->seat);
 		if (kb)

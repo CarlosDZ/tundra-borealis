@@ -37,7 +37,7 @@ struct part {
 struct ring {
 	struct wl_list link;
 	struct part part[RING_PARTS];
-	int ow, oh, radius, x, y, cx, cy, shown, focused;
+	int ow, oh, radius, x, y, cx, cy, shown, focused, clear, dark;
 	struct anim intensity;
 };
 
@@ -137,7 +137,7 @@ static void paint(struct server *s, struct ring *r, uint64_t now) {
 	int rot = (int)s->wheel_rot, sh = 2 * r->cy;
 	for (int i = 0; i < RING_PARTS; i++) {
 		struct part *p = &r->part[i];
-		int show = r->shown && p->w > 0 && p->h > 0 && p->angle;
+		int show = r->shown && !r->dark && p->w > 0 && p->h > 0 && p->angle;
 		wlr_scene_node_set_enabled(&p->node->node, show);
 		if (!show)
 			continue;
@@ -153,9 +153,9 @@ static void paint(struct server *s, struct ring *r, uint64_t now) {
 				uint32_t line = wheel_mix(
 				    bg, s->wheel_lut[(p->angle[k] + rot) & (WHEEL_LUT - 1)],
 				    pct);
-				row[x] = p->corner
-				             ? round_mix(bg, line, p->n_out[k], p->n_in[k])
-				             : line;
+				row[x] = p->corner ? round_mix(r->clear ? 0 : bg, line,
+				                               p->n_out[k], p->n_in[k])
+				                   : line;
 			}
 		}
 		wlr_scene_buffer_set_buffer(p->node, &b->base);
@@ -383,12 +383,26 @@ void ring_put(struct server *s, struct ring *r, int focused, int x, int y,
 	}
 }
 
+void ring_clear(struct ring *r, int clear) {
+	if (r)
+		r->clear = clear;
+}
+
+void ring_dark(struct server *s, struct ring *r, int dark) {
+	if (!r || r->dark == dark)
+		return;
+	r->dark = dark;
+	paint(s, r, now_ms());
+}
+
 void ring_opacity(struct ring *r, float a) {
 	for (int i = 0; r && i < RING_PARTS; i++)
 		wlr_scene_buffer_set_opacity(r->part[i].node, a);
 }
 
 int ring_shown(const struct ring *r) { return r && r->shown; }
+
+int ring_is_dark(const struct ring *r) { return r && r->dark; }
 
 int ring_intensity(const struct ring *r, uint64_t now) {
 	return r ? (int)lround(anim_value(&r->intensity, now)) : 0;

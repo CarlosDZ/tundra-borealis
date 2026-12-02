@@ -35,7 +35,8 @@ static void on_global(void *d, struct wl_registry *r, uint32_t name,
 	else if (!strcmp(iface, zwlr_layer_shell_v1_interface.name))
 		shell = wl_registry_bind(r, name, &zwlr_layer_shell_v1_interface, 4);
 	else if (!strcmp(iface, tundra_flare_v1_interface.name))
-		flare = wl_registry_bind(r, name, &tundra_flare_v1_interface, 1);
+		flare = wl_registry_bind(r, name, &tundra_flare_v1_interface,
+		                         version < 2 ? version : 2);
 }
 
 static void on_global_remove(void *d, struct wl_registry *r, uint32_t name) {
@@ -44,6 +45,27 @@ static void on_global_remove(void *d, struct wl_registry *r, uint32_t name) {
 
 static const struct wl_registry_listener registry_listener = {on_global,
                                                               on_global_remove};
+
+static int focused;
+
+static void send_cards(void) {
+	const char *spec = getenv("FLARE_STUB_CARDS");
+	int x, y, w, h, n;
+	unsigned flags;
+	if (!spec || wl_proxy_get_version((struct wl_proxy *)flare) < 2)
+		return;
+	for (int i = 0;
+	     sscanf(spec, "%d %d %d %d %u%n", &x, &y, &w, &h, &flags, &n) == 5;
+	     i++) {
+		if (i == 0 && focused)
+			flags |= TUNDRA_FLARE_V1_CARD_FLAGS_FOCUSED;
+		tundra_flare_v1_card(flare, x, y, w, h, flags);
+		spec += n;
+		while (*spec == ',' || *spec == ' ')
+			spec++;
+	}
+	tundra_flare_v1_cards_done(flare);
+}
 
 static void draw(void) {
 	int stride = width * 4, size = stride * height;
@@ -63,6 +85,7 @@ static void draw(void) {
 	close(fd);
 	wl_surface_attach(surface, b, 0, 0);
 	wl_surface_damage_buffer(surface, 0, 0, width, height);
+	send_cards();
 	wl_surface_commit(surface);
 }
 
@@ -90,6 +113,8 @@ static void on_attend(void *d, struct tundra_flare_v1 *f) {
 	say("attend%.0u", 0);
 	zwlr_layer_surface_v1_set_keyboard_interactivity(
 	    layer, ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE);
+	focused = 1;
+	send_cards();
 	wl_surface_commit(surface);
 }
 
@@ -98,8 +123,13 @@ static void on_locked(void *d, struct tundra_flare_v1 *f, uint32_t locked) {
 	say("locked %u", locked);
 }
 
-static const struct tundra_flare_v1_listener flare_listener = {on_attend,
-                                                               on_locked};
+static void on_line(void *d, struct tundra_flare_v1 *f, int32_t line) {
+	(void)d, (void)f;
+	say("line %u", (unsigned)line);
+}
+
+static const struct tundra_flare_v1_listener flare_listener = {
+    on_attend, on_locked, on_line};
 
 static void kb_keymap(void *d, struct wl_keyboard *k, uint32_t f, int32_t fd,
                       uint32_t s) {
@@ -125,6 +155,8 @@ static void kb_key(void *d, struct wl_keyboard *k, uint32_t s, uint32_t t,
 	if (key == 1) {
 		zwlr_layer_surface_v1_set_keyboard_interactivity(
 		    layer, ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE);
+		focused = 0;
+		send_cards();
 		wl_surface_commit(surface);
 	}
 }

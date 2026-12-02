@@ -20,8 +20,11 @@ void ring_put(struct server *s, struct ring *r, int focused, int x, int y,
               int ow, int oh, int radius, int cx, int cy);
 void ring_hide(struct ring *r);
 void ring_opacity(struct ring *r, float a);
+void ring_clear(struct ring *r, int clear);
+void ring_dark(struct server *s, struct ring *r, int dark);
 
 int ring_shown(const struct ring *r);
+int ring_is_dark(const struct ring *r);
 int ring_intensity(const struct ring *r, uint64_t now);
 uint32_t ring_pixel(const struct ring *r, int part, int x, int y);
 void ring_part_box(const struct ring *r, int part, int *x, int *y, int *w,

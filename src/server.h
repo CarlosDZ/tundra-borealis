@@ -16,7 +16,15 @@
 #include "status.h"
 #include "wheel.h"
 
+#define FLARE_CARDS 8
+
 struct fills;
+struct ring;
+
+struct flare_card {
+	int x, y, w, h;
+	uint32_t flags;
+};
 struct tdraw_theme;
 struct window;
 
@@ -132,6 +140,12 @@ struct server {
 	struct wl_event_source *flare_restart;
 	unsigned int flare_runs;
 	struct wl_list flare_overlays;
+	struct flare_card card_next[FLARE_CARDS], card[FLARE_CARDS];
+	int ncard_next, card_building, card_ready, ncard, card_dark, flare_kb;
+	int flare_line;
+	struct wlr_scene_tree *card_tree[FLARE_CARDS];
+	struct ring *card_ring[FLARE_CARDS];
+	struct wl_event_source *blink_timer;
 };
 
 int server_run(char **entry);

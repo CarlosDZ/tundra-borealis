@@ -153,8 +153,11 @@ the same three times in 10 s as a fixed program. Only that connection sees
 `zwlr_layer_shell_v1` and `tundra_flare_v1`: it draws above everything, the lock
 included, is told by `tundra_flare_v1` of Super + A and of the lock, and gets
 the keyboard while one of its surfaces asks for it and the session is not
-locked. Its notices go 8 pixels under the header, their right edge with the
-header's.
+locked. Its notices go 8 pixels under the header, in a strip that reaches the
+right edge of the screen; flare keeps them 8 pixels from it, under the header,
+and slides them in and out across that edge. flare says where each notice is,
+and borealis draws its border with the wheel of the windows, brighter while it
+has the keyboard, and blinking when flare asks.
 
 Still to come: volume in the header and captures.
 

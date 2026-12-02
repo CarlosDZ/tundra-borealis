@@ -16,6 +16,7 @@ void header_place(struct header *h, int x, int y, int w, int screen_h,
                   int screen);
 void header_show(struct header *h, int shown);
 int header_height(const struct header *h);
+int header_line(const struct header *h);
 
 void header_refresh(struct server *s);
 int headers_step(struct server *s, uint64_t now);

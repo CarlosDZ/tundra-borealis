@@ -53,7 +53,7 @@ static void arrange_fixed(struct server *s, int index, int top) {
 		unsigned int id = s->desk.pinned[index][i];
 		struct window *w = id ? xdg_window(s, id) : NULL;
 		if (w && id != s->desk.fullscreen[index]) {
-			xdg_place(w, index, b, id == s->desk.focus[index],
+			xdg_place(w, index, b, id == s->desk.focus[index] && !s->flare_kb,
 			          s->desk.fullscreen[index] != 0);
 			wlr_scene_node_raise_to_top(&w->tree->node);
 		}
@@ -96,7 +96,8 @@ void server_arrange(struct server *s, int index) {
 			if (!w || p[i].id == s->desk.fullscreen[index])
 				continue;
 			struct wlr_box r = {p[i].r.x, top + p[i].r.y, p[i].r.w, p[i].r.h};
-			xdg_place(w, index, r, p[i].id == s->desk.focus[index],
+			xdg_place(w, index, r,
+			          p[i].id == s->desk.focus[index] && !s->flare_kb,
 			          s->desk.fullscreen[index] != 0);
 		}
 		for (int i = 0; n >= 0 && i < l.nfree && nh < LAYOUT_FREE_MAX; i++)
