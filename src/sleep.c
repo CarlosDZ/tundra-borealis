@@ -151,7 +151,7 @@ void sleep_lid(struct server *s, int closed) {
 	else if (a & LID_SLEEP)
 		s->sleep_after_lock = 1;
 	if (a & LID_LOCK)
-		lock_start(s);
+		lock_begin(s, 1);
 }
 
 void sleep_toggle(struct server *s) {
@@ -170,7 +170,7 @@ void sleep_prepare(struct server *s, int going) {
 		return;
 	}
 	s->release_after_lock = 1;
-	lock_start(s);
+	lock_begin(s, 1);
 }
 
 void sleep_locked(struct server *s) {

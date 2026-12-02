@@ -27,6 +27,8 @@ waits() {
 check "borealis starts flare, which may draw above everything" \
 	waits flare "client=1 bound=1 surfaces=1 keyboard=0 runs=1"
 check "it sees both protocols" grep -q "^shell 1" "$WORK/flare.out"
+check "its notices go 8 px under the header, its right edge with the header's" \
+	sh -c "$ASK flare | grep -q ' at 1272 38\$'"
 "$CLIENT" list >"$WORK/list" 2>&1 &
 CLIENTS="$CLIENTS $!"
 sleep 0.5

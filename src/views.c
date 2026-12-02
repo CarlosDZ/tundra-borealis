@@ -6,6 +6,7 @@
 #include <wlr/types/wlr_scene.h>
 
 #include "header.h"
+#include "lock.h"
 #include "motion.h"
 #include "outputs.h"
 #include "server.h"
@@ -71,7 +72,7 @@ static void put(struct server *s, uint64_t now) {
 		place(s, out[i], a.ox, a.oy, lb.width, lb.height);
 	for (int i = 0; i < nc; i++)
 		place(s, cur[i], a.cx, a.cy, lb.width, lb.height);
-	int busy = veils_step(s, now) | headers_step(s, now);
+	int busy = veils_step(s, now) | headers_step(s, now) | lock_step(s, now);
 	if (motion_busy(&s->motion, now) || busy)
 		schedule(s, MOTION_FRAME_MS);
 }

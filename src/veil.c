@@ -5,6 +5,7 @@
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_xdg_shell.h>
 
+#include "lock.h"
 #include "motion.h"
 #include "outputs.h"
 #include "pixbuf.h"
@@ -136,7 +137,10 @@ void veils_open(struct server *s, struct window *w) {
 	int x, y, sh;
 	if (w->veil || screen_of(s, w, &x, &y, &sh) < 0)
 		return;
-	w->veil = veil_new(s, w->tree, w->ow, w->oh, y, sh, 0, views_now());
+	uint64_t now = views_now(), start = now;
+	if (s->intro_at && start < lock_intro_ms(s, 2))
+		start = lock_intro_ms(s, 2);
+	w->veil = veil_new(s, w->tree, w->ow, w->oh, y, sh, 0, start);
 	views_kick(s);
 }
 

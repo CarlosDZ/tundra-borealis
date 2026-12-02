@@ -10,11 +10,13 @@
 
 #include "fixed.h"
 #include "flare.h"
+#include "header.h"
 #include "input.h"
 #include "outputs.h"
 #include "server.h"
 #include "spawn.h"
 #include "tundra-flare-v1-protocol.h"
+#include "xdg.h"
 
 #define FLARE_PROGRAM "/usr/bin/tundra-flare"
 
@@ -57,8 +59,12 @@ static void arrange(struct overlay *o) {
 	wlr_output_layout_get_box(o->server->output_layout, o->ls->output, &full);
 	if (full.width <= 0 || full.height <= 0)
 		return;
-	struct wlr_box usable = full;
-	wlr_scene_layer_surface_v1_configure(o->scene, &full, &usable);
+	int top = header_height(outputs_header(o->server, o->ls->output)) + XDG_GAP;
+	struct wlr_box below = {full.x, full.y + top, full.width - HEAD_SIDE,
+	                        full.height - top};
+	if (below.width <= 0 || below.height <= 0)
+		below = full;
+	wlr_scene_layer_surface_v1_configure(o->scene, &below, &below);
 }
 
 static void refocus(struct server *s) { input_focus(s, 0); }
@@ -274,6 +280,18 @@ struct wlr_surface *flare_keyboard(struct server *s) {
 			return o->ls->surface;
 	}
 	return NULL;
+}
+
+int flare_at(struct server *s, int *right, int *top) {
+	struct overlay *o;
+	wl_list_for_each(o, &s->flare_overlays, link) {
+		if (!o->ls->surface->mapped)
+			continue;
+		*right = o->scene->tree->node.x + o->ls->current.actual_width;
+		*top = o->scene->tree->node.y;
+		return 0;
+	}
+	return -1;
 }
 
 int flare_surfaces(struct server *s) {

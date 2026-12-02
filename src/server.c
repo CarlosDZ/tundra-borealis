@@ -223,7 +223,7 @@ static int entry_start(struct server *s, char **argv) {
 
 static int on_signal(int sig, void *data) {
 	(void)sig;
-	wl_display_terminate(data);
+	lock_quit(data);
 	return 0;
 }
 
@@ -353,8 +353,8 @@ int server_run(char **entry) {
 		flare_start(&s);
 	}
 
-	sigterm = wl_event_loop_add_signal(loop, SIGTERM, on_signal, s.display);
-	sigint = wl_event_loop_add_signal(loop, SIGINT, on_signal, s.display);
+	sigterm = wl_event_loop_add_signal(loop, SIGTERM, on_signal, &s);
+	sigint = wl_event_loop_add_signal(loop, SIGINT, on_signal, &s);
 	if (!sigterm || !sigint) {
 		fprintf(stderr, "cannot watch the signals\n");
 		goto out;

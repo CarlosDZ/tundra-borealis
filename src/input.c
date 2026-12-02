@@ -49,8 +49,13 @@ struct window *input_window_at(struct server *s, double lx, double ly,
                                double *sy) {
 	*surface = NULL;
 	int moved = views_home(s);
+	int curtain = !s->locked && s->lock_tree && s->lock_tree->node.enabled;
+	if (curtain)
+		wlr_scene_node_set_enabled(&s->lock_tree->node, false);
 	struct wlr_scene_node *node =
 	    wlr_scene_node_at(&s->scene->tree.node, lx, ly, sx, sy);
+	if (curtain)
+		wlr_scene_node_set_enabled(&s->lock_tree->node, true);
 	if (moved)
 		views_resume(s);
 	if (!node)
@@ -216,7 +221,7 @@ static void act(struct server *s, const struct keys_result *r) {
 		s->pointer_locked = !s->pointer_locked;
 		return;
 	case KEYS_LOCK:
-		lock_start(s);
+		lock_begin(s, 0);
 		return;
 	case KEYS_LID_MODE:
 		sleep_toggle(s);

@@ -13,5 +13,6 @@ void flare_locked(struct server *s, int locked);
 void flare_output_gone(struct server *s, struct wlr_output *o);
 struct wlr_surface *flare_keyboard(struct server *s);
 int flare_surfaces(struct server *s);
+int flare_at(struct server *s, int *right, int *top);
 
 #endif

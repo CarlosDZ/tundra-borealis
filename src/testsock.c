@@ -468,6 +468,13 @@ static int run(struct server *s, const char *line, FILE *f) {
 	unsigned int id;
 	double x, y;
 	unsigned int fingers;
+	if (strcmp(line, "curtain") == 0) {
+		uint64_t now = views_now();
+		fprintf(f, "curtain %d then %d locked %d shown %d locker %d\n",
+		        (int)(anim_value(&s->curtain, now) * 100 + 0.5),
+		        s->curtain_then, s->locked, s->lock_shown, s->locker != NULL);
+		return 0;
+	}
 	if (strcmp(line, "cursor") == 0) {
 		show_cursor(s, f);
 		return 0;
@@ -533,9 +540,13 @@ static int run(struct server *s, const char *line, FILE *f) {
 	}
 	if (strcmp(line, "flare") == 0) {
 		struct wlr_surface *k = s->seat->keyboard_state.focused_surface;
-		fprintf(f, "flare client=%d bound=%d surfaces=%d keyboard=%d runs=%u\n",
+		int right = 0, top = 0;
+		flare_at(s, &right, &top);
+		fprintf(f,
+		        "flare client=%d bound=%d surfaces=%d keyboard=%d runs=%u at "
+		        "%d %d\n",
 		        s->flare != NULL, s->flare_res != NULL, flare_surfaces(s),
-		        k != NULL && k == flare_keyboard(s), s->flare_runs);
+		        k != NULL && k == flare_keyboard(s), s->flare_runs, right, top);
 		return 0;
 	}
 	if (strcmp(line, "borders") == 0) {

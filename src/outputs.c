@@ -12,6 +12,7 @@
 #include "outputs.h"
 #include "pixbuf.h"
 #include "server.h"
+#include "views.h"
 #include "xdg.h"
 
 struct output {
@@ -273,6 +274,10 @@ static void new_output(struct wl_listener *listener, void *data) {
 	wlr_scene_node_set_enabled(&o->background->node, false);
 	wlr_scene_buffer_set_filter_mode(o->background, WLR_SCALE_FILTER_NEAREST);
 	o->bg_on = -1;
+	if (!s->entry && !s->intro_at) {
+		s->intro_at = views_now();
+		lock_curtain(s, 1, s->intro_at);
+	}
 	o->header = s->entry ? NULL : header_create(s);
 	o->server = s;
 	o->wlr_output = wlr_output;

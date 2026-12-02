@@ -11,6 +11,7 @@
 #include "cursor.h"
 #include "fill.h"
 #include "header.h"
+#include "lock.h"
 #include "outputs.h"
 #include "pixbuf.h"
 #include "ring.h"
@@ -257,6 +258,12 @@ struct header *header_create(struct server *s) {
 	h->on = -1;
 	h->shown = 1;
 	h->stale = 1;
+	if (s->intro_at && views_now() < lock_intro_ms(s, 2)) {
+		h->away.from = 1;
+		h->away.to = 0;
+		h->away.start = lock_intro_ms(s, 1);
+		h->away.ms = MOTION_MOVE_MS * s->curtain_scale;
+	}
 	wl_list_insert(s->headers.prev, &h->link);
 	return h;
 }

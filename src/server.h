@@ -115,7 +115,9 @@ struct server {
 	struct wl_client *locker;
 	struct wl_listener locker_gone;
 	struct wl_event_source *relock;
-	int lock_shown;
+	int lock_shown, lock_cut, curtain_then;
+	struct anim curtain;
+	uint64_t intro_at, curtain_scale;
 	int lid_mode;
 	int sleep_after_lock, release_after_lock;
 	unsigned int suspends, releases;

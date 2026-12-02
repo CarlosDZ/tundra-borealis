@@ -15,33 +15,126 @@
 #include "server.h"
 #include "sleep.h"
 #include "spawn.h"
+#include "views.h"
 
 #define LOCK_PROGRAM "/usr/libexec/tundra-icegate/screen"
 #define LOCK_COMMAND LOCK_PROGRAM " lock"
+#define LOCK_NOW "ICEGATE_NOW=1 " LOCK_PROGRAM " lock"
 #define RELOCK_MS 500
+#define CURTAIN_MS 200
 
-static const char *command(void) {
+enum then { THEN_NONE, THEN_LOCK, THEN_QUIT };
+
+static const char *command(int now) {
 #ifdef TUNDRA_BOREALIS_TEST
-	const char *c = getenv("TUNDRA_BOREALIS_LOCK");
+	const char *c = now ? getenv("TUNDRA_BOREALIS_LOCK_NOW") : NULL;
+	if (!c || !*c)
+		c = getenv("TUNDRA_BOREALIS_LOCK");
 	if (c && *c)
 		return c;
 #endif
-	return LOCK_COMMAND;
+	return now ? LOCK_NOW : LOCK_COMMAND;
+}
+
+static void paint(struct server *s, uint64_t now) {
+	float bg[4];
+	double a = anim_value(&s->curtain, now);
+	colors_rgba(s->colors.background, bg);
+	for (int i = 0; i < 4; i++)
+		bg[i] *= (float)a;
+	wlr_scene_rect_set_color(s->lock_cover, bg);
+	int on = a > 0 || s->locked;
+	wlr_scene_node_set_enabled(&s->lock_tree->node, on);
+	if (on)
+		wlr_scene_node_raise_to_top(&s->lock_tree->node);
 }
 
 void lock_cover(struct server *s) {
 	if (!s->lock_tree)
 		return;
 	struct wlr_box box;
-	float bg[4];
 	wlr_output_layout_get_box(s->output_layout, NULL, &box);
-	colors_rgba(s->colors.background, bg);
-	wlr_scene_rect_set_color(s->lock_cover, bg);
 	wlr_scene_node_set_position(&s->lock_cover->node, box.x, box.y);
 	wlr_scene_rect_set_size(s->lock_cover, box.width, box.height);
-	wlr_scene_node_set_enabled(&s->lock_tree->node, s->locked);
-	if (s->locked)
-		wlr_scene_node_raise_to_top(&s->lock_tree->node);
+	paint(s, views_now());
+}
+
+static void spawn_lock(struct server *s, int now);
+
+static void covered(struct server *s) {
+	if (!s->lock_shown)
+		sleep_locked(s);
+	spawn_lock(s, s->lock_cut);
+}
+
+int lock_step(struct server *s, uint64_t now) {
+	if (!s->lock_tree)
+		return 0;
+	paint(s, now);
+	if (anim_running(&s->curtain, now))
+		return 1;
+	enum then t = (enum then)s->curtain_then;
+	s->curtain_then = THEN_NONE;
+	if (t == THEN_LOCK && s->locked)
+		covered(s);
+	else if (t == THEN_QUIT)
+		wl_display_terminate(s->display);
+	return 0;
+}
+
+static void fade(struct server *s, double to, enum then t) {
+	uint64_t now = views_now();
+	anim_to(&s->curtain, to, now, CURTAIN_MS * s->curtain_scale);
+	s->curtain_then = t;
+	views_kick(s);
+}
+
+void lock_curtain(struct server *s, double from, uint64_t start) {
+	s->curtain.from = from;
+	s->curtain.to = 0;
+	s->curtain.start = start;
+	s->curtain.ms = CURTAIN_MS * s->curtain_scale;
+	views_kick(s);
+}
+
+uint64_t lock_intro_ms(const struct server *s, int step) {
+	static const uint64_t at[] = {0, CURTAIN_MS, CURTAIN_MS + MOTION_MOVE_MS};
+	return s->intro_at + at[step] * s->curtain_scale;
+}
+
+void lock_begin(struct server *s, int cut) {
+	if (s->entry)
+		return;
+	if (s->locked) {
+		if (!s->lock && !s->locker && !anim_running(&s->curtain, views_now()))
+			spawn_lock(s, 1);
+		return;
+	}
+	if (!lock_available()) {
+		fprintf(stderr, "no lock screen: the session is not locked\n");
+		return;
+	}
+	s->locked = 1;
+	s->lock_cut = cut;
+	flare_locked(s, 1);
+	wlr_seat_keyboard_notify_clear_focus(s->seat);
+	wlr_seat_pointer_notify_clear_focus(s->seat);
+	if (cut) {
+		anim_set(&s->curtain, 1);
+		lock_cover(s);
+		covered(s);
+		return;
+	}
+	fade(s, 1, THEN_LOCK);
+	lock_cover(s);
+}
+
+void lock_quit(struct server *s) {
+	if (s->entry || s->curtain_then == THEN_QUIT) {
+		wl_display_terminate(s->display);
+		return;
+	}
+	fade(s, 1, THEN_QUIT);
 }
 
 static void focus_surface(struct server *s, struct wlr_surface *surface) {
@@ -75,7 +168,7 @@ static void locker_gone(struct wl_listener *l, void *data) {
 
 int lock_available(void) {
 	char program[256];
-	const char *c = command();
+	const char *c = command(0);
 	size_t n = strcspn(c, " ");
 	if (n >= sizeof(program))
 		return 0;
@@ -84,14 +177,10 @@ int lock_available(void) {
 	return access(program, X_OK) == 0;
 }
 
-void lock_start(struct server *s) {
+static void spawn_lock(struct server *s, int now) {
 	int sv[2];
 	if (s->locker || s->entry)
 		return;
-	if (!s->locked && !lock_available()) {
-		fprintf(stderr, "no lock screen: the session is not locked\n");
-		return;
-	}
 	if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv) < 0) {
 		perror("socketpair error");
 		return;
@@ -105,7 +194,7 @@ void lock_start(struct server *s) {
 	}
 	s->locker_gone.notify = locker_gone;
 	wl_client_add_destroy_listener(s->locker, &s->locker_gone);
-	if (spawn(command(), sv[1]) < 0)
+	if (spawn(command(now), sv[1]) < 0)
 		fprintf(stderr, "cannot start the lock\n");
 	close(sv[1]);
 }
@@ -113,7 +202,7 @@ void lock_start(struct server *s) {
 static int relock(void *data) {
 	struct server *s = data;
 	if (s->locked && !s->lock)
-		lock_start(s);
+		spawn_lock(s, 1);
 	return 0;
 }
 
@@ -129,8 +218,6 @@ static void new_surface(struct wl_listener *l, void *data) {
 	if (t)
 		wlr_scene_node_set_position(&t->node, box.x, box.y);
 	focus_surface(s, ls->surface);
-	if (!s->lock_shown)
-		sleep_locked(s);
 }
 
 static void drop_lock(struct server *s) {
@@ -141,7 +228,6 @@ static void drop_lock(struct server *s) {
 	wl_list_init(&s->lock_destroy.link);
 	wl_list_init(&s->lock_new_surface.link);
 	s->lock = NULL;
-	s->lock_shown = 0;
 }
 
 static void unlock(struct wl_listener *l, void *data) {
@@ -149,7 +235,9 @@ static void unlock(struct wl_listener *l, void *data) {
 	(void)data;
 	drop_lock(s);
 	s->locked = 0;
+	s->lock_shown = 0;
 	flare_locked(s, 0);
+	fade(s, 0, THEN_NONE);
 	lock_cover(s);
 	input_focus(s, 0);
 }
@@ -171,7 +259,13 @@ static void new_lock(struct wl_listener *l, void *data) {
 		return;
 	}
 	s->lock = lock;
+	if (!s->locked || s->curtain_then == THEN_LOCK) {
+		s->curtain_then = THEN_NONE;
+		anim_set(&s->curtain, 1);
+	}
 	s->locked = 1;
+	if (!s->lock_shown)
+		sleep_locked(s);
 	flare_locked(s, 1);
 	s->lock_unlock.notify = unlock;
 	wl_signal_add(&lock->events.unlock, &s->lock_unlock);
@@ -203,6 +297,13 @@ int lock_init(struct server *s) {
 		return -1;
 	}
 	wlr_scene_node_set_enabled(&s->lock_tree->node, false);
+	s->curtain_scale = 1;
+#ifdef TUNDRA_BOREALIS_TEST
+	const char *slow = getenv("TUNDRA_BOREALIS_SLOW_CURTAIN");
+	if (slow && *slow)
+		s->curtain_scale = strtoull(slow, NULL, 10);
+#endif
+	anim_set(&s->curtain, s->entry ? 0 : 1);
 	s->new_lock.notify = new_lock;
 	wl_signal_add(&s->lock_mgr->events.new_lock, &s->new_lock);
 	return 0;
