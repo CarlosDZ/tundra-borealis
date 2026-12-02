@@ -45,6 +45,9 @@ super_digits 1 1
 check "without a theme, the colors of Tundra" \
 	[ "$(ask colors | awk '$1 == "colors" { print $5 }')" = ff1f2529 ]
 check "the header is painted in them" [ "$(pixel 0 0)" = ff1f2529 ]
+check "the background runs down from background to a darker one" \
+	[ "$(ask background | awk '$1 == "background" { print $2, $4 }')" = "ff141a1e ff0e1215" ]
+check "smoothly" sh -c "$ASK background | awk '\$1 == \"background\" && \$3 != \$2 && \$3 != \$4 { ok = 1 } END { exit !ok }'"
 if [ -e "$FONT" ]; then
 	check "it writes the place on the left" [ "$(ink 0 200)" -gt 0 ]
 	check "and the clock in the middle" [ "$(ink 540 200)" -gt 0 ]

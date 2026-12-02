@@ -133,8 +133,7 @@ static void layout(struct ring *r) {
 
 static void paint(struct server *s, struct ring *r, uint64_t now) {
 	int pct = (int)lround(anim_value(&r->intensity, now));
-	int rot = (int)s->wheel_rot;
-	uint32_t bg = s->colors.background;
+	int rot = (int)s->wheel_rot, sh = 2 * r->cy;
 	for (int i = 0; i < RING_PARTS; i++) {
 		struct part *p = &r->part[i];
 		int show = r->shown && p->w > 0 && p->h > 0 && p->angle;
@@ -146,6 +145,8 @@ static void paint(struct server *s, struct ring *r, uint64_t now) {
 			continue;
 		for (int y = 0; y < p->h; y++) {
 			uint32_t *row = (uint32_t *)((char *)b->px + (size_t)y * b->stride);
+			uint32_t bg =
+			    colors_background_at(&s->colors, s->entry, r->y + p->y + y, sh);
 			for (int x = 0; x < p->w; x++) {
 				int k = y * p->w + x;
 				uint32_t line = wheel_mix(

@@ -10,6 +10,7 @@
 #include "header.h"
 #include "lock.h"
 #include "outputs.h"
+#include "pixbuf.h"
 #include "server.h"
 #include "xdg.h"
 
@@ -17,7 +18,9 @@ struct output {
 	struct wl_list link;
 	struct server *server;
 	struct wlr_output *wlr_output;
-	struct wlr_scene_rect *background;
+	struct wlr_scene_buffer *background;
+	struct pixbuf *bg[2];
+	int bg_on, bg_w, bg_h;
 	struct header *header;
 	int in_layout;
 	struct wl_listener frame, request_state, destroy;
@@ -77,6 +80,19 @@ struct wlr_output *outputs_second(struct server *s) {
 	return o ? o->wlr_output : NULL;
 }
 
+static void paint_background(struct server *s, struct output *o) {
+	if (o->bg_w < 1 || o->bg_h < 1)
+		return;
+	struct pixbuf *b = pixbuf_spare(o->bg, &o->bg_on, 1, o->bg_h);
+	if (!b)
+		return;
+	for (int y = 0; y < o->bg_h; y++)
+		b->px[(size_t)y * (b->stride / 4)] =
+		    colors_background_at(&s->colors, s->entry, y, o->bg_h);
+	wlr_scene_buffer_set_buffer(o->background, &b->base);
+	wlr_scene_buffer_set_dest_size(o->background, o->bg_w, o->bg_h);
+}
+
 static void put(struct server *s, struct output *o, int x, int y, int screen) {
 	struct wlr_output_layout_output *lo =
 	    wlr_output_layout_add(s->output_layout, o->wlr_output, x, y);
@@ -91,7 +107,11 @@ static void put(struct server *s, struct output *o, int x, int y, int screen) {
 	int w, h;
 	wlr_output_effective_resolution(o->wlr_output, &w, &h);
 	wlr_scene_node_set_position(&o->background->node, x, y);
-	wlr_scene_rect_set_size(o->background, w, h);
+	if (w != o->bg_w || h != o->bg_h) {
+		o->bg_w = w;
+		o->bg_h = h;
+		paint_background(s, o);
+	}
 	wlr_scene_node_set_enabled(&o->background->node, true);
 	header_place(o->header, x, y, w, h, screen);
 	header_show(o->header, 1);
@@ -159,10 +179,7 @@ int outputs_canvas_top(struct server *s, int index) {
 
 void outputs_recolor(struct server *s) {
 	struct output *o;
-	float c[4];
-	colors_rgba(s->colors.background, c);
-	wl_list_for_each(o, &s->outputs, link)
-	    wlr_scene_rect_set_color(o->background, c);
+	wl_list_for_each(o, &s->outputs, link) paint_background(s, o);
 }
 
 struct header *outputs_header(struct server *s, struct wlr_output *wo) {
@@ -212,6 +229,8 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&o->link);
 	if (!s->stopping)
 		wlr_scene_node_destroy(&o->background->node);
+	pixbuf_drop(o->bg[0]);
+	pixbuf_drop(o->bg[1]);
 	header_destroy(o->header, s->stopping);
 	free(o);
 	if (!s->stopping) {
@@ -246,13 +265,14 @@ static void new_output(struct wl_listener *listener, void *data) {
 		perror("calloc error");
 		return;
 	}
-	float background[4];
-	colors_rgba(s->colors.background, background);
-	o->background = wlr_scene_rect_create(s->backgrounds, 0, 0, background);
+	o->background = wlr_scene_buffer_create(s->backgrounds, NULL);
 	if (!o->background) {
 		free(o);
 		return;
 	}
+	wlr_scene_node_set_enabled(&o->background->node, false);
+	wlr_scene_buffer_set_filter_mode(o->background, WLR_SCALE_FILTER_NEAREST);
+	o->bg_on = -1;
 	o->header = s->entry ? NULL : header_create(s);
 	o->server = s;
 	o->wlr_output = wlr_output;
@@ -273,3 +293,13 @@ void outputs_init(struct server *s) {
 }
 
 void outputs_finish(struct server *s) { wl_list_remove(&s->new_output.link); }
+
+uint32_t outputs_background_at(struct server *s, struct wlr_output *wo, int y) {
+	struct output *o;
+	wl_list_for_each(o, &s->outputs, link) {
+		const struct pixbuf *b = o->bg_on >= 0 ? o->bg[o->bg_on] : NULL;
+		if (o->wlr_output == wo && b && y >= 0 && y < o->bg_h)
+			return b->px[(size_t)y * (b->stride / 4)];
+	}
+	return 0;
+}

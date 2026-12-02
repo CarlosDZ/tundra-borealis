@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include <wlr/types/wlr_scene.h>
 
+#include "anim.h"
 #include "art.h"
 #include "fill.h"
 #include "pick.h"
@@ -15,6 +16,8 @@
 
 #define FILL_DRAWINGS 64
 #define FILL_NAME 64
+#define FILL_FADE_MS 150
+#define FILL_FRAME_MS 16
 
 struct drawing {
 	char name[FILL_NAME];
@@ -32,7 +35,8 @@ struct hole {
 	enum fill_kind kind;
 	struct layout_rect r;
 	struct drawing *d;
-	int scale;
+	int scale, fading;
+	struct anim fade;
 	struct wlr_scene_buffer *node;
 };
 
@@ -106,6 +110,31 @@ static int advance(struct fills *f, uint64_t now) {
 	return next;
 }
 
+static struct hole *hole_at(struct fills *f, int c, int i) {
+	return i < LAYOUT_FREE_MAX ? &f->free[c][i]
+	                           : &f->fallen[c][i - LAYOUT_FREE_MAX];
+}
+
+static int fades(struct fills *f, uint64_t now) {
+	int busy = 0;
+	for (int c = 0; c < DESK_CANVASES; c++)
+		for (int i = 0; i < LAYOUT_FREE_MAX + FIXED_MAX; i++) {
+			struct hole *h = hole_at(f, c, i);
+			if (!h->fading)
+				continue;
+			if (h->node)
+				wlr_scene_buffer_set_opacity(h->node,
+				                             (float)anim_value(&h->fade, now));
+			h->fading = anim_running(&h->fade, now);
+			busy |= h->fading;
+		}
+	return busy ? FILL_FRAME_MS : -1;
+}
+
+static int soonest(int a, int b) {
+	return a < 0 ? b : b < 0 ? a : a < b ? a : b;
+}
+
 static void schedule(struct fills *f, int ms) {
 	if (f->timer)
 		wl_event_source_timer_update(f->timer, ms < 0 ? 0 : ms < 1 ? 1 : ms);
@@ -113,7 +142,8 @@ static void schedule(struct fills *f, int ms) {
 
 static int on_timer(void *data) {
 	struct fills *f = data;
-	schedule(f, advance(f, now_ms()));
+	uint64_t now = now_ms();
+	schedule(f, soonest(advance(f, now), fades(f, now)));
 	return 0;
 }
 
@@ -154,15 +184,18 @@ static void choose(struct fills *f, struct hole *h, enum fill_kind kind,
 		return;
 	h->d = &f->kinds[kind][i];
 	h->scale = scale;
+	uint64_t now = now_ms();
+	anim_set(&h->fade, 0);
+	anim_to(&h->fade, 1, now, FILL_FADE_MS);
+	h->fading = 1;
 	if (h->d->users++ == 0)
-		start(f, h->d, now_ms());
+		start(f, h->d, now);
 }
 
 static void show(struct fills *f, struct hole *h,
                  struct wlr_scene_tree *parent) {
 	int dw, dh;
 	struct pixbuf *b;
-	(void)f;
 	if (!h->d) {
 		if (h->node)
 			wlr_scene_node_destroy(&h->node->node);
@@ -185,6 +218,11 @@ static void show(struct fills *f, struct hole *h,
 	b = h->d->on >= 0 ? h->d->buf[h->d->on] : NULL;
 	if (b)
 		wlr_scene_buffer_set_buffer(h->node, &b->base);
+	if (h->fading) {
+		wlr_scene_buffer_set_opacity(h->node,
+		                             (float)anim_value(&h->fade, now_ms()));
+		schedule(f, FILL_FRAME_MS);
+	}
 }
 
 void fill_holes(struct server *s, int index, const struct layout_rect *r, int n,
@@ -259,7 +297,7 @@ void fill_view(struct server *s) {
 		}
 	}
 	if (woke)
-		schedule(f, advance(f, now_ms()));
+		schedule(f, soonest(advance(f, now_ms()), fades(f, now_ms())));
 }
 
 void fill_theme(struct server *s) {
@@ -395,6 +433,7 @@ int fill_info(struct server *s, int index, int i, struct fill_info *out) {
 	out->scale = h->scale;
 	out->in_view = h->d ? h->d->in_view : 0;
 	out->frames = h->d ? h->d->frames : 0;
+	out->opacity = (int)(anim_value(&h->fade, now_ms()) * 100 + 0.5);
 	return 0;
 }
 #endif

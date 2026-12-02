@@ -25,7 +25,7 @@ struct fill_info {
 	enum fill_kind kind;
 	const char *name;
 	struct layout_rect r;
-	int w, h, scale, in_view;
+	int w, h, scale, in_view, opacity;
 	unsigned int frames;
 };
 

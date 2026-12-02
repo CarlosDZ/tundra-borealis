@@ -168,9 +168,9 @@ static void list_fills(struct server *s, FILE *f) {
 		int x, y;
 		server_canvas_origin(s, c, &x, &y);
 		for (int k = 0; fill_info(s, c, k, &i) == 0; k++)
-			fprintf(f, "fill %d%d %s %s %d %d %d %d %d %d %d %d %u\n", p.h, p.d,
-			        kinds[i.kind], i.name, x + i.r.x, y + i.r.y, i.r.w, i.r.h,
-			        i.w, i.h, i.scale, i.in_view, i.frames);
+			fprintf(f, "fill %d%d %s %s %d %d %d %d %d %d %d %d %u %d\n", p.h,
+			        p.d, kinds[i.kind], i.name, x + i.r.x, y + i.r.y, i.r.w,
+			        i.r.h, i.w, i.h, i.scale, i.in_view, i.frames, i.opacity);
 	}
 }
 
@@ -460,6 +460,17 @@ static int run(struct server *s, const char *line, FILE *f) {
 	}
 	if (strcmp(line, "fills") == 0) {
 		list_fills(s, f);
+		return 0;
+	}
+	if (strcmp(line, "background") == 0) {
+		struct wlr_output *o = outputs_main(s);
+		int w = 0, h = 0;
+		if (o)
+			wlr_output_effective_resolution(o, &w, &h);
+		fprintf(f, "background %08x %08x %08x\n",
+		        outputs_background_at(s, o, 0),
+		        outputs_background_at(s, o, h / 2),
+		        outputs_background_at(s, o, h - 1));
 		return 0;
 	}
 	if (strcmp(line, "nums") == 0) {

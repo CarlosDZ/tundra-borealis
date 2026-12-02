@@ -197,8 +197,8 @@ static void paint(struct header *h, const char *place, struct grid_pos shown,
 	paint_nums(h, b->canvas, ind, n, now);
 	paint_lid(h, b->canvas, h->l.clock_end, h->l.net_x);
 	wlr_scene_buffer_set_buffer(h->node, &b->base);
-	ring_put(s, h->ring, 0, h->x + HEAD_SIDE, h->y + HEAD_TOP, h->ow, h->oh,
-	         HEAD_RADIUS, h->x + h->w / 2, h->y + h->screen_h / 2);
+	ring_put(s, h->ring, 0, HEAD_SIDE, HEAD_TOP, h->ow, h->oh, HEAD_RADIUS,
+	         h->w / 2, h->screen_h / 2);
 	snprintf(h->place, sizeof(h->place), "%s", place);
 	snprintf(h->clock, sizeof(h->clock), "%s", s->clock);
 	h->surface = c->surface;

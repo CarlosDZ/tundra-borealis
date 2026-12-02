@@ -1,6 +1,8 @@
 #ifndef TUNDRA_OUTPUTS_H
 #define TUNDRA_OUTPUTS_H
 
+#include <stdint.h>
+
 #include <wlr/types/wlr_output.h>
 #include <wlr/util/box.h>
 
@@ -25,5 +27,7 @@ void outputs_recolor(struct server *s);
 struct header *outputs_header(struct server *s, struct wlr_output *o);
 
 int outputs_screen_at(struct server *s, double x, double y);
+
+uint32_t outputs_background_at(struct server *s, struct wlr_output *wo, int y);
 
 #endif

@@ -37,6 +37,14 @@ int main(void) {
 	CHECK(c.background == 0xff141a1e && c.text == 0xffccd2d6 &&
 	          c.alert == 0xffff1712 && c.fallen == 0xff4d2623,
 	      "without a theme, the colors of Tundra");
+	CHECK(c.low == 0xff0e1215,
+	      "the bottom of the background, the background darker by 30 %");
+	CHECK(colors_grad(0xff141a1e, 0xff0e1215, 0, 1080) == 0xff141a1e &&
+	          colors_grad(0xff141a1e, 0xff0e1215, 1079, 1080) == 0xff0e1215 &&
+	          colors_grad(0xff000000, 0xff646464, 49, 100) == 0xff323232,
+	      "the gradient runs from the top to the bottom, by pixel centres");
+	CHECK(colors_background_at(&c, 1, 1079, 1080) == 0xff141a1e,
+	      "flat, the background alone");
 
 	snprintf(dir, sizeof(dir), "%s/borealis-colors-XXXXXX", tmp ? tmp : "/tmp");
 	if (!mkdtemp(dir)) {
@@ -50,12 +58,18 @@ int main(void) {
 	mkdir(tundra, 0700);
 	setenv("HOME", dir, 1);
 	t = user_theme("text = 112233\nborealis.text = 445566\nalert = 778899\n"
-	               "borealis.fallen = 000000 128\n");
+	               "borealis.fallen = 000000 128\nbackground = 646464\n");
 	colors_load(&c, t);
 	CHECK(c.text == 0xff445566, "borealis.name goes before name");
 	CHECK(c.alert == 0xff778899, "and name before the color of Tundra");
 	CHECK(c.dim == 0xff889196, "a color the theme lacks is that of Tundra");
 	CHECK(c.fallen == 0x80000000, "with the alpha the theme gives it");
+	CHECK(c.low == 0xff464646,
+	      "a theme without background.low darkens its own background");
+	tdraw_theme_free(t);
+	t = user_theme("background = 646464\nborealis.background.low = 010203\n");
+	colors_load(&c, t);
+	CHECK(c.low == 0xff010203, "borealis.background.low sets the bottom");
 	tdraw_theme_free(t);
 
 	colors_rgba(0x80ff0000, f);

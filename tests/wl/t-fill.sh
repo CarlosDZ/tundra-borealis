@@ -38,6 +38,21 @@ grows() {
 check "an empty canvas has one hole, with the drawing that fills it best" \
 	[ "$(fills 11)" = "empty wide 1" ]
 check "at the largest whole scale that fits" fitted 11
+
+opacities() {
+	ask fills | awk -v c="$1" '$1 == "fill" && $2 == c { print $14 }' | sort -u
+}
+
+faded() {
+	i=0
+	until [ "$(opacities "$1")" = 100 ] || [ "$i" -gt 20 ]; do
+		i=$((i + 1))
+		sleep 0.05
+	done
+	[ "$(opacities "$1")" = 100 ]
+}
+
+check "faded in within a moment" faded 11
 check "and it animates while it is seen" grows 11 wide
 
 open a

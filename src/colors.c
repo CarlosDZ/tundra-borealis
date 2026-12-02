@@ -13,6 +13,7 @@ static uint32_t look(const struct tdraw_theme *t, const char *name,
 
 void colors_load(struct colors *c, const struct tdraw_theme *t) {
 	c->background = look(t, "background", 0xff141a1e);
+	c->low = look(t, "background.low", colors_darker(c->background, 70));
 	c->surface = look(t, "surface", 0xff1f2529);
 	c->text = look(t, "text", 0xffccd2d6);
 	c->dim = look(t, "dim", 0xff889196);
@@ -33,4 +34,32 @@ void colors_rgba(uint32_t argb, float out[4]) {
 	out[1] = (float)(argb >> 8 & 0xff) / 255.0f * a;
 	out[2] = (float)(argb & 0xff) / 255.0f * a;
 	out[3] = a;
+}
+
+uint32_t colors_darker(uint32_t argb, int pct) {
+	uint32_t px = argb & 0xff000000u;
+	for (int s = 0; s <= 16; s += 8)
+		px |= ((argb >> s & 0xff) * (uint32_t)pct + 50) / 100 << s;
+	return px;
+}
+
+uint32_t colors_grad(uint32_t top, uint32_t low, int y, int h) {
+	uint32_t px = 0;
+	if (h < 1)
+		return top;
+	if (y < 0)
+		y = 0;
+	if (y >= h)
+		y = h - 1;
+	long num = 2L * y + 1, den = 2L * h;
+	for (int s = 0; s <= 24; s += 8) {
+		long a = top >> s & 0xff, b = low >> s & 0xff;
+		long v = a * den + (b - a) * num;
+		px |= (uint32_t)((v + den / 2) / den) << s;
+	}
+	return px;
+}
+
+uint32_t colors_background_at(const struct colors *c, int flat, int y, int h) {
+	return flat ? c->background : colors_grad(c->background, c->low, y, h);
 }
