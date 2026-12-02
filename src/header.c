@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,6 +14,7 @@
 #include "pixbuf.h"
 #include "ring.h"
 #include "server.h"
+#include "views.h"
 #include "wheel.h"
 
 struct header {
@@ -32,6 +34,7 @@ struct header {
 	unsigned int cells, drawn;
 	struct head_layout l;
 	int n;
+	struct anim away;
 };
 
 struct ind {
@@ -214,11 +217,16 @@ static void paint(struct header *h, const char *place, struct grid_pos shown,
 
 void header_refresh(struct server *s) {
 	struct header *h;
+	uint64_t now = views_now();
 	wl_list_for_each(h, &s->headers, link) {
 		char place[HEAD_TEXT];
 		if (!h->shown || h->ow < 1)
 			continue;
 		struct grid_pos shown = grid_shown(&s->desk.grid, h->screen);
+		int full = s->desk.fullscreen[desk_index(shown)] != 0;
+		anim_to(&h->away, full, now, MOTION_MOVE_MS * s->motion.scale);
+		if (anim_running(&h->away, now))
+			views_kick(s);
 		unsigned int bits = cells_of(s, shown);
 		head_place(shown, place);
 		if (h->stale || strcmp(place, h->place) || strcmp(s->clock, h->clock) ||
@@ -324,6 +332,23 @@ static void set_line(struct header *h, int screen_h) {
 	measure_ink(h);
 }
 
+static int put_tree(struct header *h, uint64_t now) {
+	double v = anim_value(&h->away, now);
+	wlr_scene_node_set_position(&h->tree->node, h->x + HEAD_SIDE,
+	                            h->y + HEAD_TOP -
+	                                (int)lround(v * (HEAD_TOP + h->oh)));
+	wlr_scene_buffer_set_opacity(h->node, (float)(1 - v));
+	ring_opacity(h->ring, (float)(1 - v));
+	return anim_running(&h->away, now);
+}
+
+int headers_step(struct server *s, uint64_t now) {
+	struct header *h;
+	int busy = 0;
+	wl_list_for_each(h, &s->headers, link) busy |= put_tree(h, now);
+	return busy;
+}
+
 void header_place(struct header *h, int x, int y, int w, int screen_h,
                   int screen) {
 	if (!h)
@@ -336,7 +361,7 @@ void header_place(struct header *h, int x, int y, int w, int screen_h,
 	h->ow = w - 2 * HEAD_SIDE > 0 ? w - 2 * HEAD_SIDE : 0;
 	h->screen = screen;
 	h->stale = 1;
-	wlr_scene_node_set_position(&h->tree->node, x + HEAD_SIDE, y + HEAD_TOP);
+	put_tree(h, views_now());
 }
 
 void header_show(struct header *h, int shown) {
@@ -468,6 +493,8 @@ void header_info(const struct header *h, struct header_info *i) {
 	}
 	i->net_x = h->l.net_x;
 	i->ring = h->ring;
+	i->away = (int)(anim_value(&h->away, views_now()) * 100 + 0.5);
+	i->tree_y = h->tree->node.y;
 }
 
 uint32_t header_pixel(const struct header *h, int x, int y) {

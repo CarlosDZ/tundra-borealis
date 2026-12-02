@@ -369,6 +369,11 @@ void ring_put(struct server *s, struct ring *r, int focused, int x, int y,
 	}
 }
 
+void ring_opacity(struct ring *r, float a) {
+	for (int i = 0; r && i < RING_PARTS; i++)
+		wlr_scene_buffer_set_opacity(r->part[i].node, a);
+}
+
 int ring_shown(const struct ring *r) { return r && r->shown; }
 
 int ring_intensity(const struct ring *r, uint64_t now) {

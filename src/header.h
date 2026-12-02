@@ -18,6 +18,7 @@ void header_show(struct header *h, int shown);
 int header_height(const struct header *h);
 
 void header_refresh(struct server *s);
+int headers_step(struct server *s, uint64_t now);
 
 #ifdef TUNDRA_BOREALIS_TEST
 struct header_info {
@@ -26,6 +27,7 @@ struct header_info {
 	unsigned int cells;
 	const char *font, *place, *clock;
 	const struct ring *ring;
+	int away, tree_y;
 };
 
 void header_info(const struct header *h, struct header_info *i);

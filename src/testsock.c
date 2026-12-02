@@ -28,6 +28,8 @@
 #include "pixbuf.h"
 #include "sleep.h"
 #include "testsock.h"
+#include "veil.h"
+#include "views.h"
 #include "xdg.h"
 
 #define TESTSOCK_NAME "borealis-test"
@@ -77,6 +79,20 @@ static void list_windows(struct server *s, FILE *f) {
 		        app_of(w), p.h, p.d, type, o.x + w->box.x, o.y + w->box.y,
 		        w->box.width, w->box.height, sw, sh, w->fullscreen);
 	}
+}
+
+static void list_moving(struct server *s, FILE *f) {
+	struct window *w;
+	uint64_t now = views_now();
+	wl_list_for_each(w, &s->windows, link) {
+		if (!w->toplevel->base->surface->mapped)
+			continue;
+		fprintf(f, "moving %s %d %d %d %d %d\n", app_of(w), w->tree->node.x,
+		        w->tree->node.y, (int)anim_value(&w->mx, now + 100000),
+		        (int)anim_value(&w->my, now + 100000),
+		        (int)(veil_cover(w->veil, now) * 100 + 0.5));
+	}
+	fprintf(f, "ghosts %d\n", veils_ghosts(s));
 }
 
 static void show_output(struct server *s, FILE *f, const char *role,
@@ -316,14 +332,40 @@ static void scroll(double value) {
 	frame();
 }
 
-static void swipe(unsigned int fingers, double dx, double dy) {
+static void swipe_part(int part, unsigned int fingers, double dx, double dy) {
 	uint32_t t = now_msec();
 	struct wlr_pointer_swipe_begin_event b = {&pointer, t, fingers};
 	struct wlr_pointer_swipe_update_event u = {&pointer, t, fingers, dx, dy};
 	struct wlr_pointer_swipe_end_event e = {&pointer, t, false};
-	wl_signal_emit_mutable(&pointer.events.swipe_begin, &b);
-	wl_signal_emit_mutable(&pointer.events.swipe_update, &u);
-	wl_signal_emit_mutable(&pointer.events.swipe_end, &e);
+	if (part == 0)
+		wl_signal_emit_mutable(&pointer.events.swipe_begin, &b);
+	else if (part == 1)
+		wl_signal_emit_mutable(&pointer.events.swipe_update, &u);
+	else
+		wl_signal_emit_mutable(&pointer.events.swipe_end, &e);
+}
+
+static void swipe(unsigned int fingers, double dx, double dy) {
+	swipe_part(0, fingers, 0, 0);
+	swipe_part(1, fingers, dx, dy);
+	swipe_part(2, fingers, 0, 0);
+}
+
+static void show_motion(struct server *s, FILE *f) {
+	struct motion_at a;
+	struct timespec t;
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	uint64_t now = (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
+	motion_at(&s->motion, now, &a);
+	fprintf(f, "motion cur %d out %d busy %d at %.3f %.3f out_at %.3f %.3f\n",
+	        s->motion.cur, a.out, motion_busy(&s->motion, now), a.cx, a.cy,
+	        a.ox, a.oy);
+	for (int c = 0; c < DESK_CANVASES; c++) {
+		struct wlr_scene_node *n = &s->canvas[c]->node;
+		struct grid_pos p = desk_pos(c);
+		if (n->enabled)
+			fprintf(f, "canvas %d%d %d %d\n", p.h, p.d, n->x, n->y);
+	}
 }
 
 static void show_corner(struct server *s, FILE *f, unsigned int id) {
@@ -379,6 +421,19 @@ static int run(struct server *s, const char *line, FILE *f) {
 	unsigned int id;
 	double x, y;
 	unsigned int fingers;
+	if (strcmp(line, "head-away") == 0) {
+		struct header *h = outputs_header(s, outputs_main(s));
+		struct header_info i;
+		if (h) {
+			header_info(h, &i);
+			fprintf(f, "head-away %d %d\n", i.away, i.tree_y);
+		}
+		return 0;
+	}
+	if (strcmp(line, "moving") == 0) {
+		list_moving(s, f);
+		return 0;
+	}
 	if (strcmp(line, "windows") == 0) {
 		list_windows(s, f);
 		return 0;
@@ -515,6 +570,22 @@ static int run(struct server *s, const char *line, FILE *f) {
 		return button(how, which);
 	if (sscanf(line, "scroll %lf", &x) == 1) {
 		scroll(x);
+		return 0;
+	}
+	if (strcmp(line, "motion") == 0) {
+		show_motion(s, f);
+		return 0;
+	}
+	if (sscanf(line, "swipe-begin %u", &fingers) == 1) {
+		swipe_part(0, fingers, 0, 0);
+		return 0;
+	}
+	if (sscanf(line, "swipe-move %u %lf %lf", &fingers, &x, &y) == 3) {
+		swipe_part(1, fingers, x, y);
+		return 0;
+	}
+	if (sscanf(line, "swipe-end %u", &fingers) == 1) {
+		swipe_part(2, fingers, 0, 0);
 		return 0;
 	}
 	if (sscanf(line, "swipe %u %lf %lf", &fingers, &x, &y) == 3) {

@@ -24,6 +24,7 @@
 #include "ring.h"
 #include "sleep.h"
 #include "spawn.h"
+#include "views.h"
 #include "xdg.h"
 
 #define REPEAT_RATE 25
@@ -48,8 +49,11 @@ struct window *input_window_at(struct server *s, double lx, double ly,
                                struct wlr_surface **surface, double *sx,
                                double *sy) {
 	*surface = NULL;
+	int moved = views_home(s);
 	struct wlr_scene_node *node =
 	    wlr_scene_node_at(&s->scene->tree.node, lx, ly, sx, sy);
+	if (moved)
+		views_resume(s);
 	if (!node)
 		return NULL;
 	if (node->type == WLR_SCENE_NODE_BUFFER) {
@@ -161,17 +165,18 @@ static void act(struct server *s, const struct keys_result *r) {
 		done = desk_rotate(d);
 		break;
 	case KEYS_LEFT:
-		done = desk_step(d, GRID_LEFT);
-		break;
 	case KEYS_RIGHT:
-		done = desk_step(d, GRID_RIGHT);
-		break;
 	case KEYS_DEEPER:
-		done = desk_step(d, GRID_DEEPER);
+	case KEYS_SHALLOWER: {
+		enum grid_dir dir = r->action == KEYS_LEFT     ? GRID_LEFT
+		                    : r->action == KEYS_RIGHT  ? GRID_RIGHT
+		                    : r->action == KEYS_DEEPER ? GRID_DEEPER
+		                                               : GRID_SHALLOWER;
+		done = desk_step(d, dir);
+		if (done < 0)
+			views_bounce(s, dir);
 		break;
-	case KEYS_SHALLOWER:
-		done = desk_step(d, GRID_SHALLOWER);
-		break;
+	}
 	case KEYS_SEND_LEFT:
 		done = desk_send_step(d, GRID_LEFT);
 		break;
@@ -468,6 +473,7 @@ static void swipe_update(struct wl_listener *listener, void *data) {
 	if (s->swipe_fingers == 3) {
 		s->swipe_dx += e->dx;
 		s->swipe_dy += e->dy;
+		views_drag(s, s->swipe_dx, s->swipe_dy);
 		return;
 	}
 	wlr_pointer_gestures_v1_send_swipe_update(s->gestures, s->seat,
@@ -488,8 +494,10 @@ static void swipe_end(struct wl_listener *listener, void *data) {
 	}
 	enum grid_dir dir;
 	if (e->cancelled || grid_swipe(s->swipe_dx, s->swipe_dy, &dir) < 0 ||
-	    desk_step(&s->desk, dir) < 0)
+	    desk_step(&s->desk, dir) < 0) {
+		views_release(s);
 		return;
+	}
 	server_arrange_all(s);
 	input_focus(s, 1);
 }

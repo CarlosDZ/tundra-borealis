@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -5,6 +6,9 @@
 #include <wlr/util/edges.h>
 
 #include "input.h"
+#include "outputs.h"
+#include "veil.h"
+#include "views.h"
 #include "xdg.h"
 
 #define XDG_SHELL_VERSION 6
@@ -76,6 +80,9 @@ static void place_dialog(struct window *d) {
 	float focus[4];
 	colors_rgba(d->server->colors.focus, focus);
 	wlr_scene_rect_set_size(d->border, r.w, r.h);
+	d->ow = r.w;
+	d->oh = r.h;
+	veils_resize(d->server, d);
 	wlr_scene_rect_set_color(d->border, focus);
 	ring_place(d->server, d->ring, 1, p->box.x + r.x, p->box.y + r.y, r.w, r.h,
 	           0, desk_find(&d->server->desk, xdg_root(d)->id));
@@ -109,7 +116,8 @@ static void inset(struct window *w, int at) {
 	wlr_scene_node_set_position(&w->popups->node, at, at);
 }
 
-void xdg_place(struct window *w, int index, struct wlr_box r, int focused) {
+void xdg_place(struct window *w, int index, struct wlr_box r, int focused,
+               int away) {
 	int x = r.x + XDG_GAP, y = r.y + XDG_GAP;
 	int ow = r.width - XDG_GAP, oh = r.height - XDG_GAP;
 	int cw = ow - 2 * XDG_BORDER, ch = oh - 2 * XDG_BORDER;
@@ -123,8 +131,34 @@ void xdg_place(struct window *w, int index, struct wlr_box r, int focused) {
 		w->fullscreen = 0;
 		wlr_xdg_toplevel_set_fullscreen(w->toplevel, false);
 		inset(w, XDG_BORDER);
+		w->has_pos = 0;
+		veils_restart(w->server, w);
 	}
-	wlr_scene_node_set_position(&w->tree->node, x, y);
+	uint64_t now = views_now();
+	int tx = x, ty = y;
+	if (away) {
+		struct wlr_box sb;
+		outputs_canvas_box(w->server, index, &sb);
+		motion_away(x, y, ow, oh, sb.width, sb.height, &tx, &ty);
+	}
+	if (w->has_pos && w->pos_index == index) {
+		uint64_t ms = MOTION_MOVE_MS * w->server->motion.scale;
+		anim_to(&w->mx, tx, now, ms);
+		anim_to(&w->my, ty, now, ms);
+	} else {
+		anim_set(&w->mx, tx);
+		anim_set(&w->my, ty);
+	}
+	w->has_pos = 1;
+	w->pos_index = index;
+	w->moving = 1;
+	w->ow = ow;
+	w->oh = oh;
+	wlr_scene_node_set_position(&w->tree->node,
+	                            (int)lround(anim_value(&w->mx, now)),
+	                            (int)lround(anim_value(&w->my, now)));
+	views_kick(w->server);
+	veils_resize(w->server, w);
 	float border[4];
 	colors_rgba(focused ? w->server->colors.focus : w->server->colors.border,
 	            border);
@@ -146,6 +180,14 @@ void xdg_fullscreen(struct window *w, int index, int width, int height) {
 	put_in(w, index);
 	wlr_scene_node_raise_to_top(&w->tree->node);
 	wlr_scene_node_set_position(&w->tree->node, 0, 0);
+	if (!w->fullscreen && w->toplevel->base->surface->mapped)
+		veils_restart(w->server, w);
+	anim_set(&w->mx, 0);
+	anim_set(&w->my, 0);
+	w->moving = w->has_pos = 0;
+	w->ow = width;
+	w->oh = height;
+	veils_resize(w->server, w);
 	wlr_scene_rect_set_size(w->border, width, height);
 	wlr_scene_rect_set_color(w->border, backdrop);
 	ring_hide(w->ring);
@@ -261,12 +303,17 @@ static void window_map(struct wl_listener *listener, void *data) {
 	if (w->parent)
 		place_dialog(w);
 	wlr_scene_node_set_enabled(&w->tree->node, true);
+	veils_open(w->server, w);
 	input_focus(w->server, 0);
 }
 
 static void window_unmap(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct window *w = wl_container_of(listener, w, unmap);
+	veils_close(w->server, w);
+	veil_free(w->veil, 0);
+	w->veil = NULL;
+	w->has_pos = 0;
 	wlr_scene_node_set_enabled(&w->tree->node, false);
 	if (w->server->active == w)
 		w->server->active = NULL;
@@ -353,6 +400,7 @@ static void window_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&w->request_maximize.link);
 	wl_list_remove(&w->link);
 	wlr_scene_node_destroy(&w->tree->node);
+	veil_free(w->veil, 1);
 	ring_free(w->ring);
 	free(w);
 }

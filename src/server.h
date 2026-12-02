@@ -9,6 +9,7 @@
 #include "desk.h"
 #include "head.h"
 #include "keys.h"
+#include "motion.h"
 #include "prefs.h"
 #include "screens.h"
 #include "status.h"
@@ -78,7 +79,10 @@ struct server {
 
 	struct tdraw_theme *theme;
 	struct colors colors;
-	struct wl_list rings;
+	struct wl_list rings, ghosts;
+	struct motion motion;
+	struct wl_event_source *motion_timer;
+	int view_mode;
 	struct wheel_conf wheel;
 	uint32_t wheel_lut[WHEEL_LUT];
 	double wheel_rot;

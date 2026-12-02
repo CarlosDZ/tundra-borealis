@@ -34,6 +34,7 @@
 #include "sleep.h"
 #include "spawn.h"
 #include "testsock.h"
+#include "views.h"
 #include "xdg.h"
 
 #define COMPOSITOR_VERSION 6
@@ -52,7 +53,8 @@ static void arrange_fixed(struct server *s, int index, int top) {
 		unsigned int id = s->desk.pinned[index][i];
 		struct window *w = id ? xdg_window(s, id) : NULL;
 		if (w && id != s->desk.fullscreen[index]) {
-			xdg_place(w, index, b, id == s->desk.focus[index]);
+			xdg_place(w, index, b, id == s->desk.focus[index],
+			          s->desk.fullscreen[index] != 0);
 			wlr_scene_node_raise_to_top(&w->tree->node);
 		}
 		if (!r->covered) {
@@ -94,7 +96,8 @@ void server_arrange(struct server *s, int index) {
 			if (!w || p[i].id == s->desk.fullscreen[index])
 				continue;
 			struct wlr_box r = {p[i].r.x, top + p[i].r.y, p[i].r.w, p[i].r.h};
-			xdg_place(w, index, r, p[i].id == s->desk.focus[index]);
+			xdg_place(w, index, r, p[i].id == s->desk.focus[index],
+			          s->desk.fullscreen[index] != 0);
 		}
 		for (int i = 0; n >= 0 && i < l.nfree && nh < LAYOUT_FREE_MAX; i++)
 			holes[nh++] = (struct layout_rect){
@@ -109,12 +112,7 @@ void server_arrange(struct server *s, int index) {
 	                          : NULL;
 	if (full)
 		xdg_fullscreen(full, index, box.width, box.height);
-	for (int c = 0; c < DESK_CANVASES; c++) {
-		outputs_canvas_box(s, c, &box);
-		wlr_scene_node_set_position(&s->canvas[c]->node, box.x, box.y);
-		wlr_scene_node_set_enabled(&s->canvas[c]->node,
-		                           grid_is_shown(&s->desk.grid, desk_pos(c)));
-	}
+	views_apply(s);
 	header_refresh(s);
 	fill_view(s);
 }
@@ -244,6 +242,7 @@ int server_run(char **entry) {
 	wl_list_init(&s.keyboards);
 	wl_list_init(&s.headers);
 	wl_list_init(&s.rings);
+	wl_list_init(&s.ghosts);
 	s.minute_fd = -1;
 	s.status.uevent_fd = -1;
 	wl_list_init(&s.entry_gone.link);
@@ -307,7 +306,7 @@ int server_run(char **entry) {
 	}
 	wlr_scene_node_set_enabled(&s.limbo->node, false);
 	if (header_init(&s) < 0 || status_init(&s) < 0 || fill_init(&s) < 0 ||
-	    rings_init(&s) < 0)
+	    rings_init(&s) < 0 || views_init(&s) < 0)
 		goto out;
 
 	s.seat = wlr_seat_create(s.display, "seat0");
@@ -373,6 +372,7 @@ out:
 	sleep_finish(&s);
 	flare_finish(&s);
 	rings_finish(&s);
+	views_finish(&s);
 	wl_list_remove(&s.entry_gone.link);
 	control_finish();
 	clients_finish(&s);
